@@ -1,0 +1,56 @@
+{
+  "gravity": [
+    {"level": 0, "g": 0.013450000},
+    {"level": 1, "g": 0.016666667},
+    {"level": 2, "g": 0.021017234},
+    {"level": 3, "g": 0.026977622},
+    {"level": 4, "g": 0.035256271},
+    {"level": 5, "g": 0.046922328},
+    {"level": 6, "g": 0.063612370},
+    {"level": 7, "g": 0.087868561},
+    {"level": 8, "g": 0.123699855},
+    {"level": 9, "g": 0.177527348},
+    {"level": 10, "g": 0.259801323},
+    {"level": 11, "g": 0.387811022},
+    {"level": 12, "g": 0.590646289},
+    {"level": 13, "g": 0.918105273},
+    {"level": 14, "g": 1.456960213},
+    {"level": 15, "g": 2.361180456},
+    {"level": 16, "g": 3.909099103},
+    {"level": 17, "g": 6.613536243},
+    {"level": 18, "g": 11.437940871},
+    {"level": 19, "g": 20.228822888},
+    {"level": 20, "g": 36.598046550},
+    {"level": 21, "g": 67.759475991},
+    {"level": 22, "g": 128.431614731},
+    {"level": 23, "g": 249.306357639},
+    {"level": 24, "g": 495.825675213},
+    {"level": 25, "g": 1010.738644595},
+    {"level": 26, "g": 2112.751000380},
+    {"level": 27, "g": 4530.523602840},
+    {"level": 28, "g": 9970.939315021},
+    {"level": 29, "g": 22532.764007466},
+    {"level": 30, "g": 52311.015007443}
+  ],
+  "needed": [
+    {"level": 0, "needed": 0},
+    {"level": 1, "needed": 5},
+    {"level": 7, "needed": 35},
+    {"level": 20, "needed": 100},
+    {"level": 30, "needed": 150}
+  ],
+  "static": [
+    {"level": 1, "needed": 10},
+    {"level": 2, "needed": 10},
+    {"level": 3, "needed": 10}
+  ],
+  "progression": [
+    {"added": 5, "lines": 5, "level": 2, "level_lines": 0, "needed": 10},
+    {"added": 4, "lines": 9, "level": 2, "level_lines": 4, "needed": 10},
+    {"added": 1, "lines": 10, "level": 2, "level_lines": 5, "needed": 10},
+    {"added": 15, "lines": 25, "level": 3, "level_lines": 10, "needed": 15},
+    {"added": 10, "lines": 35, "level": 4, "level_lines": 5, "needed": 20},
+    {"added": 30, "lines": 65, "level": 5, "level_lines": 15, "needed": 25},
+    {"added": 45, "lines": 110, "level": 7, "level_lines": 5, "needed": 35}
+  ]
+}
