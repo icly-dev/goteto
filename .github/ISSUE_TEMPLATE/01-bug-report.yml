@@ -1,0 +1,155 @@
+name: Bug report
+description: Report a conformance mismatch, incorrect result, crash, or broken behaviour.
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. Please do **not** attach replay files (`.ttrm` / `.ttr`) or
+        `tetrio.js` — they are never committed to this repository. Describe the replay from
+        its `load` response instead, and paste only the minimal requests and responses
+        needed to reproduce the problem.
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before submitting
+      options:
+        - label: I have searched the existing issues for this problem.
+          required: true
+        - label: This report contains no replay file, `tetrio.js`, or local filesystem paths.
+          required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      description: Which part of goteto is affected?
+      options:
+        - Engine conformance mismatch (`simulate`)
+        - Replay parsing / `load`
+        - JSONL protocol / stdio server
+        - Inspect / stream frame views
+        - Build, CI, or release binaries
+        - Documentation
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: goteto version
+      description: Release tag, or the commit you built from source.
+      placeholder: e.g. v0.1.0, or 9f15262 (built from source)
+    validations:
+      required: true
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Platform
+      description: Operating system and architecture of the binary you ran.
+      options:
+        - linux/amd64
+        - linux/arm64
+        - macOS (darwin)/amd64
+        - macOS (darwin)/arm64
+        - windows/amd64
+        - windows/arm64
+        - Built from source (other platform)
+    validations:
+      required: true
+  - type: textarea
+    id: summary
+    attributes:
+      label: Summary
+      description: What happened, and what did you expect instead?
+      placeholder: |
+        The simulated result matches the recorded stats except pieces: got 214, want 215.
+        The player is reported dead at frame 4210 while the recorded game ends at frame 9000
+        with reason "".
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Reproduction
+      description: |
+        The exact JSONL session, starting with `hello` (version 1). Replace local paths
+        with a placeholder. Rounds are zero-based; `player` is the exact username from
+        the replay. For a mismatch, include the failing `simulate` request (or the
+        `inspect` frame range that first diverges).
+      placeholder: |
+        {"command":"hello","data":{"version":1}}
+        {"command":"load","data":{"path":"/path/to/replay.ttrm"}}
+        {"command":"simulate","data":{"id":"r1","round":12,"player":"player-name"}}
+      render: json
+    validations:
+      required: true
+  - type: input
+    id: round
+    attributes:
+      label: Affected round
+      description: Zero-based round index. Leave blank if the failure happens in `load` itself.
+      placeholder: e.g. 12
+  - type: input
+    id: player
+    attributes:
+      label: Affected player
+      description: Exact username as it appears in the replay. Leave blank if not applicable.
+      placeholder: e.g. player-name
+  - type: input
+    id: frame
+    attributes:
+      label: First divergent frame
+      description: |
+        The first `inspect` frame that differs from the recorded game, or the simulated
+        `dead_frame`. Leave blank if not applicable or not yet isolated.
+      placeholder: e.g. 4210, or inspect range 4210..4215
+  - type: textarea
+    id: observed
+    attributes:
+      label: Observed vs recorded result
+      description: |
+        For a `simulate` mismatch, paste the single affected `results` entry and the
+        `summary` counts. Plain names are simulated, `want_*` names are the recorded
+        ledger (replay wins). Include `stat_diffs` and `early` when present.
+      placeholder: |
+        {"round":12,"player":"player-name","pieces":214,"want_pieces":215,
+         "lines":40,"want_lines":40,"gs":22,"want_gs":22,"ga":18,"want_ga":18,
+         "reason":"top_out","want_reason":"top_out","dead":true,"dead_frame":4210,
+         "frames":9000,"early":true,"stat_diffs":[...]}
+        summary: {"players":1,"errors":0,"dead":1,"survived":0,"early":1,
+                  "reason_mismatch":0,"attack_mismatch":0,"stats_mismatch":1}
+      render: json
+  - type: textarea
+    id: replay-metadata
+    attributes:
+      label: Replay metadata (no file)
+      description: |
+        Copied from the `load` response so the failing input can be identified without
+        attaching it: format/version, gamemode, rounds, players, events, final_time_ms,
+        and any `problems` entries for the affected player.
+      placeholder: |
+        version: 1, gamemode: versus, rounds: 13, players: 26, events: 40213,
+        final_time_ms: 612000, problems: none
+  - type: textarea
+    id: errors
+    attributes:
+      label: Error output
+      description: |
+        Any top-level `error` response, per-player `error` field, stderr text, or exit
+        status. Skip this section if the session completed normally.
+      render: shell
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Client evidence
+      description: |
+        If the report claims the real client behaves differently, cite the evidence:
+        the `tetrio.js` identifier and line (e.g. from `grep -n "<identifier>" tetrio.js`)
+        or the bundle hash (`sha256sum tetrio.js`) you checked against. Otherwise, note
+        the recorded replay stats you compared against.
+  - type: textarea
+    id: anything-else
+    attributes:
+      label: Anything else
+      description: Minimal `inspect` excerpts, offsets, frame counts, or links that help.

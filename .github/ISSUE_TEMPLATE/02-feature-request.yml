@@ -1,0 +1,72 @@
+name: Feature request
+description: Propose a new command, field, or capability for the offline stdio toolkit.
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Goteto is an offline replay conformance toolkit: recorded input only, no playing
+        games and no network access. Requests that cross that boundary (see the
+        [overview](https://github.com/icly-dev/goteto/blob/main/docs/overview.md))
+        cannot be implemented as described — please frame the need in terms of recorded
+        replays and their simulation.
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before submitting
+      options:
+        - label: I have searched the existing issues for this request.
+          required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      description: Which part of goteto would this change?
+      options:
+        - New or changed JSONL command / protocol field
+        - Engine or `simulate` capability
+        - Replay parsing / `load` output
+        - Inspect / stream frame views
+        - Build, CI, or release binaries
+        - Documentation
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem / use case
+      description: |
+        What is your tooling trying to do that it cannot today? Describe the workflow
+        and the concrete missing information, not just the desired feature.
+      placeholder: |
+        My analysis tool needs X to compare Y across rounds, but the current
+        responses only provide Z, so I have to approximate it by ...
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: |
+        The exact command, field names, types, and semantics you propose, with a small
+        example session if it is a protocol change. State how edge cases should behave
+        (missing/invalid values, zero-based rounds, omitted filters).
+      placeholder: |
+        {"command":"hello","data":{"version":1}}
+        {"command":"load","data":{"path":"/path/to/replay.ttrm"}}
+        {"command":"<command>","data":{...}}
+      render: json
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+      description: Workarounds you use today, related commands/fields, or other designs.
+  - type: textarea
+    id: anything-else
+    attributes:
+      label: Anything else
+      description: References to the documented protocol, client behaviour, or prior discussion.
