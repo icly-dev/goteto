@@ -23,8 +23,8 @@ type igeHandler struct {
 	originY int
 }
 
-// Attack is one garbage packet sent to an opponent. X and Y are the client's
-// rendering hints; AckIID is the highest id received from the target.
+// X and Y are the client's rendering hints; AckIID is the highest id received
+// from the target.
 type Attack struct {
 	Target int64
 	IID    int

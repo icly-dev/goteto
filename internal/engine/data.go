@@ -141,7 +141,6 @@ func mustLoadData() *tetrioData {
 	return &d
 }
 
-// Mino is a piece name or a board tile kind.
 type Mino string
 
 const (

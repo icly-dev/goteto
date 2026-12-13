@@ -1,7 +1,5 @@
 package engine
 
-// tile is one board cell. Connections are only needed for rendering; they do
-// not affect simulation.
 type tile struct {
 	mino Mino
 }
@@ -30,8 +28,7 @@ func (b *board) reset() {
 	}
 }
 
-// occupied reports whether a cell is outside the board or filled. Row 0 is the
-// bottom of the board, so pieces fall toward lower indices.
+// Row 0 is the bottom, so pieces fall toward lower indices.
 func (b *board) occupied(x, y int) bool {
 	return x < 0 || y < 0 || x >= b.width || y >= b.fullHeight() || b.state[y][x] != nil
 }

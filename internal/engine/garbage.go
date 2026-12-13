@@ -96,7 +96,6 @@ type garbageConfig struct {
 	mod              string
 }
 
-// Messiness controls how garbage holes move.
 type Messiness struct {
 	Change  float64
 	Within  float64

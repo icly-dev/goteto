@@ -1,4 +1,3 @@
-// Package sim replays TETR.IO games through the local engine.
 package sim
 
 import (

@@ -2,8 +2,7 @@ package engine
 
 import "fmt"
 
-// Snapshot is a complete, serializable engine state. It is used by tests and by
-// checkpoint seeking: restore a snapshot, or compare hashes after a round trip.
+// Snapshot is a complete, serializable engine state.
 type Snapshot struct {
 	Config Config `json:"config"`
 

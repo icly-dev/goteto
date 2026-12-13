@@ -13,7 +13,6 @@ import (
 	"strings"
 )
 
-// File is the top-level .ttrm document.
 type File struct {
 	ID       string `json:"id"`
 	Gamemode string `json:"gamemode"`
@@ -29,7 +28,7 @@ type User struct {
 	Username string `json:"username"`
 }
 
-// Data holds the rounds. Rounds[i] is one game; each entry is a player.
+// Rounds[i] is one game; each entry is a player.
 type Data struct {
 	Leaderboard []LeaderboardEntry `json:"leaderboard"`
 	Rounds      [][]Player         `json:"rounds"`
@@ -53,7 +52,6 @@ type Player struct {
 	Replay       Game            `json:"replay"`
 }
 
-// Game is one player's view of one round.
 type Game struct {
 	Frames  int     `json:"frames"`
 	Events  []Event `json:"events"`
@@ -120,7 +118,6 @@ type Stats struct {
 	Kills            int            `json:"kills"`
 }
 
-// FinesseStats is the client's per-round finesse tally.
 type FinesseStats struct {
 	Combo         int `json:"combo"`
 	Faults        int `json:"faults"`
@@ -134,8 +131,7 @@ type GarbageStats struct {
 	Attack   int `json:"attack"`
 }
 
-// Options keeps the fields the engine needs plus the raw object for anything
-// that has not been typed yet.
+// Raw retains the full object for fields not yet typed.
 type Options struct {
 	Version        int                        `json:"version"`
 	Seed           int64                      `json:"seed"`
@@ -195,7 +191,6 @@ func (o *Options) UnmarshalJSON(b []byte) error {
 	return nil
 }
 
-// Load reads one .ttrm file.
 func Load(path string) (*File, error) {
 	b, err := os.ReadFile(path)
 	if err != nil {

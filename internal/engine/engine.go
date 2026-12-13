@@ -6,7 +6,6 @@ import (
 	"math"
 )
 
-// SpinType is the spin classification of the last piece.
 type SpinType string
 
 const (
