@@ -35,6 +35,10 @@ Given a replay file on the local filesystem, goteto can:
 - Report recorded per-round and total APM, PPS, and VS.
 - Expose the simulated state at any frame: board, falling piece, queue,
   hold, incoming garbage, stats, attacks, and death state.
+- Compose a new multilog replay from whole recorded rounds of loaded
+  `.ttrm` files (merge, remove, replace, reorder rounds; swap players
+  within a round; inspect and edit the recalculated leaderboard) and
+  serialize it back as a complete `.ttrm` document in one response.
 
 ## What it does not do
 

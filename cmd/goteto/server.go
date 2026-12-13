@@ -25,6 +25,7 @@ type loadedFile struct {
 	ID      string
 	Path    string
 	File    *replay.File
+	mutable bool
 	runners map[runnerKey]*sim.Runner
 }
 
@@ -85,6 +86,24 @@ func (s *server) handle(req request) error {
 		return s.simulate(req)
 	case "summary":
 		return s.summary(req)
+	case "create_replay":
+		return s.createReplay(req)
+	case "merge_round":
+		return s.mergeRound(req)
+	case "remove_round":
+		return s.removeRound(req)
+	case "replace_round":
+		return s.replaceRound(req)
+	case "move_round":
+		return s.moveRound(req)
+	case "swap_players":
+		return s.swapPlayers(req)
+	case "show_leaderboard":
+		return s.showLeaderboard(req)
+	case "edit_leaderboard":
+		return s.editLeaderboard(req)
+	case "dump_replay":
+		return s.dumpReplay(req)
 	default:
 		return fmt.Errorf("unknown command %q", req.Command)
 	}
@@ -129,8 +148,14 @@ func (s *server) load(req request) error {
 	if err != nil {
 		return fmt.Errorf("load: %w", err)
 	}
-	s.nextID++
-	id := fmt.Sprintf("r%d", s.nextID)
+	var id string
+	for {
+		s.nextID++
+		id = fmt.Sprintf("r%d", s.nextID)
+		if _, taken := s.files[id]; !taken {
+			break
+		}
+	}
 	lf := &loadedFile{
 		ID:      id,
 		Path:    path,

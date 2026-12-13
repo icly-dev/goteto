@@ -78,6 +78,15 @@ exceptions are `ping`, which answers `pong`, and `stream`, which answers
 | `unload` | `unload` |
 | `simulate` | `simulate` |
 | `summary` | `summary` |
+| `create_replay` | `create_replay` |
+| `merge_round` | `merge_round` |
+| `remove_round` | `remove_round` |
+| `replace_round` | `replace_round` |
+| `move_round` | `move_round` |
+| `swap_players` | `swap_players` |
+| `show_leaderboard` | `show_leaderboard` |
+| `edit_leaderboard` | `edit_leaderboard` |
+| `dump_replay` | `dump_replay` |
 | `inspect` | `inspect` |
 | `stream` | `frame` × N, then `stream` |
 | any failure | `error` |
@@ -136,6 +145,17 @@ field.
 - `load`'s `path` is a filesystem path read by the goteto process itself
   (relative to its working directory, or absolute). Replay data is never
   sent over stdin.
+- A **composed replay** created by `create_replay` is registered under the
+  caller-chosen `id` exactly like a loaded file, so `list`, `simulate`,
+  `summary`, `inspect`, `stream`, `dump_replay`, and `unload` all accept
+  it. Created IDs must be unique in the session; a later `load` skips any
+  `r<N>` ID already taken by a created replay. Only created replays are
+  mutable: `merge_round`, `remove_round`, `replace_round`, `move_round`,
+  `swap_players`, and `edit_leaderboard` refuse a plainly loaded file.
+  Round-changing commands invalidate the target's cached runners;
+  `edit_leaderboard` does not. Composed rounds are whole rounds copied
+  verbatim from loaded `.ttrm` (multilog) files; `.ttr` single-game files
+  cannot contribute rounds.
 - `unload` removes an entry; EOF ends the process and discards all state.
   EOF exits `0` silently — no final response is written.
 - `inspect`/`stream` runners are cached per loaded file, round, and
@@ -180,6 +200,15 @@ response. See [`simulate`](#simulate).
 | `load` | Parse a replay file, keep it in memory, return its ID and metadata. |
 | `list` | List currently loaded files. |
 | `unload` | Remove a loaded file from memory. |
+| `create_replay` | Start a composed replay buffer, optionally cloned from a loaded file. |
+| `merge_round` | Append one whole round from a loaded `.ttrm` to a composed replay. |
+| `remove_round` | Drop one round from a composed replay. |
+| `replace_round` | Replace one round in a composed replay with a round from a loaded `.ttrm`. |
+| `move_round` | Reorder rounds in a composed replay. |
+| `swap_players` | Swap two players' positions within one round of a composed replay. |
+| `show_leaderboard` | Return a file's leaderboard entries verbatim. |
+| `edit_leaderboard` | Patch one leaderboard entry of a composed replay. |
+| `dump_replay` | Serialize a replay as a complete `.ttrm` document in the response. |
 | `simulate` | Re-simulate games and compare against the recorded stats. |
 | `summary` | Recorded per-round and total APM/PPS/VS (no simulation). |
 | `inspect` | Simulated state for a range of frames, in one response. |
@@ -271,6 +300,132 @@ Request data: `{"id": string}` (required, must be a loaded ID).
 
 An unknown ID is an `error` response. Unloading discards the file and its
 cached runners; the ID is not reused.
+
+### Composing a replay
+
+`create_replay` through `dump_replay` assemble a new multilog replay from
+whole rounds of already-loaded `.ttrm` files, entirely in memory. Nothing
+is generated or played: rounds are copied verbatim, so each round keeps its
+own seed, options, events, and recorded stats, and garbage routing inside
+a round is unchanged. Top-level fields (`id`, `gamemode`, `ts`, `version`)
+and the initial `users` and `leaderboard` come verbatim from the first
+source a round is taken from (the clone source, for a cloned buffer).
+Persons appearing in merged rounds but missing from `users` are appended
+with their recorded `id`/`username`; persons are never matched or renamed
+by array position — the same person can sit at index 0 in one recorded
+round and index 1 in the next.
+
+Whenever rounds are added, removed, or replaced, the leaderboard is
+**recalculated** from the buffer's current rounds: per person, `wins`
+counts rounds whose recorded `gameoverreason` is `"winner"`, and
+`garbagesent`/`garbagereceived`/`kills`/`btb`/`rank` plus
+`apm`/`pps`/`vsscore` are recomputed from the summed recorded stats
+(`apm = attack·3600/frames`, `pps = pieces·60/frames`,
+`vsscore = (attack+cleared)·6000/frames`, frames summed over that person's
+rounds; `rank` is the buffer's round count). Entries for persons no longer
+in any round drop out; new persons get synthesized entries. Other recorded
+entry fields (`active`, `targetingfactor`, `stats.altitude`, …) carry over
+from the adopted entry. `edit_leaderboard` patches therefore persist only
+until the next round change recalculates `wins` and `stats` again; a
+`username` patch is never overwritten by recalculation.
+
+### `create_replay`
+
+Starts an empty composed buffer under a caller-chosen `id` (required,
+non-empty, not already in use). With `source_id`, the buffer is cloned
+from an already-loaded file: all of its rounds and its top-level template
+are copied, and the source file is left untouched. Without `source_id`
+the buffer starts empty and adopts its template from the first
+`merge_round` source. The response uses the `load` response shape
+(`loadInfo`), with `path` empty and `file` equal to the chosen `id`.
+
+```json
+{"command":"create_replay","data":{"id":"custom_1"}}
+{"command":"create_replay","data":{"id":"custom_1","source_id":"r1"}}
+```
+
+### `merge_round`
+
+Appends round `round` (zero-based) of the loaded file `source_id` to the
+composed replay `id`. The source must be a `.ttrm` multilog; a `.ttr`
+source, an unknown ID, or an out-of-range round is an `error` response.
+No player selection is involved: the whole round, all players included,
+is copied. The response is the updated `load` response shape.
+
+```json
+{"command":"merge_round","data":{"id":"custom_1","source_id":"r1","round":2}}
+```
+
+### `remove_round` / `replace_round` / `move_round` / `swap_players`
+
+Round-level edits on a composed replay, each answering with the updated
+`load` response shape. Out-of-range indices are `error` responses.
+
+| Command | Request fields | Meaning |
+| --- | --- | --- |
+| `remove_round` | `id`, `round` | Drop round `round`. |
+| `replace_round` | `id`, `round`, `source_id`, `source_round` | Substitute the round `source_round` of loaded `source_id` for round `round`, copied whole like `merge_round`. The template stays the buffer's own. |
+| `move_round` | `id`, `from`, `to` | Move the round at `from` to position `to` (remove-then-insert). |
+| `swap_players` | `id`, `round`, `from`, `to` | Swap the players at positions `from` and `to` within round `round` — for example to bring the subject player in a round where they were recorded second to index 0. Player objects are otherwise unchanged; per-round identity in goteto is by username/`gameid`, never position. |
+
+```json
+{"command":"remove_round","data":{"id":"custom_1","round":0}}
+{"command":"replace_round","data":{"id":"custom_1","round":0,"source_id":"r2","source_round":2}}
+{"command":"move_round","data":{"id":"custom_1","from":2,"to":0}}
+{"command":"swap_players","data":{"id":"custom_1","round":1,"from":1,"to":0}}
+```
+
+### `show_leaderboard`
+
+Request data: `{"id": string}` (any loaded or composed file). Response
+`data` is `{"id": string, "leaderboard": [<entry>, …]}` with the entries
+exactly as stored — raw objects including fields goteto does not type
+(`active`, `naturalorder`, `shadows`, `shadowedBy`, and the full `stats`
+object). For a composed replay this is the recalculated leaderboard; for a
+loaded file it is the recorded one. `[]` when there is none.
+
+### `edit_leaderboard`
+
+Patches one entry of a composed replay's leaderboard and answers with the
+updated `show_leaderboard` shape.
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `id` | string | yes | Composed replay ID. |
+| `player` | string | yes | Selects the entry whose entry `id` (the person's user id, as in `users[]`) **or** whose current `username` equals it. Must match exactly one entry, otherwise an `error` response. |
+| `username` | string | no | New entry username. Also renames the matching `users[]` entry (same person id); round player names are not touched. |
+| `wins` | int | no | New `wins` value. |
+| `active` | bool | no | New `active` value. |
+
+At least one of `username`/`wins`/`active` must be present. This is the
+manual counterpart to recalculation: for example, rename the subject
+player to `player` and everyone else to `opponent` across a merged
+multi-match compilation. Note a later round change recalculates `wins`
+and `stats` (but never `username`) from the recorded rounds.
+
+```json
+{"command":"edit_leaderboard","data":{"id":"custom_1","player":"alice","username":"player"}}
+{"command":"edit_leaderboard","data":{"id":"custom_1","player":"u2","wins":3}}
+```
+
+### `dump_replay`
+
+Serializes the replay `id` as a complete `.ttrm` multilog document.
+Response `data` is `{"id": string, "replay": <document>}`, where
+`<document>` is the full file object (`id`, `gamemode`, `ts`, `users`,
+`version`, `replay.leaderboard`, `replay.rounds`) — write the `replay`
+value to a `.ttrm` file to keep it. Round objects are emitted verbatim as
+recorded (in their current buffer order); a dumped file loads and
+simulates exactly like its source rounds. Dumping a `.ttr` single-game
+file or a composed buffer with no rounds is an `error` response. Note the
+response is a single JSONL line and can be several megabytes for a full
+match; there is no server-side size limit on output, but the client's
+line reader must cope.
+
+```json
+{"command":"dump_replay","data":{"id":"custom_1"}}
+{"command":"dump_replay","data":{"id":"custom_1","replay":{"id":null,"gamemode":null,"ts":"…","users":[…],"version":1,"replay":{"leaderboard":[…],"rounds":[[…]]}}}}
+```
 
 ### `simulate`
 

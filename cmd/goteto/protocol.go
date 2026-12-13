@@ -207,3 +207,65 @@ type simulateResponse struct {
 	Results []simulateResult `json:"results"`
 	Summary simulateSummary  `json:"summary"`
 }
+
+type createReplayRequest struct {
+	ID       string `json:"id"`
+	SourceID string `json:"source_id,omitempty"`
+}
+
+type mergeRoundRequest struct {
+	ID       string `json:"id"`
+	SourceID string `json:"source_id"`
+	Round    int    `json:"round"`
+}
+
+type removeRoundRequest struct {
+	ID    string `json:"id"`
+	Round int    `json:"round"`
+}
+
+type replaceRoundRequest struct {
+	ID          string `json:"id"`
+	Round       int    `json:"round"`
+	SourceID    string `json:"source_id"`
+	SourceRound int    `json:"source_round"`
+}
+
+type moveRoundRequest struct {
+	ID   string `json:"id"`
+	From int    `json:"from"`
+	To   int    `json:"to"`
+}
+
+type swapPlayersRequest struct {
+	ID    string `json:"id"`
+	Round int    `json:"round"`
+	From  int    `json:"from"`
+	To    int    `json:"to"`
+}
+
+type showLeaderboardRequest struct {
+	ID string `json:"id"`
+}
+
+type showLeaderboardResult struct {
+	ID          string            `json:"id"`
+	Leaderboard []json.RawMessage `json:"leaderboard"`
+}
+
+type editLeaderboardRequest struct {
+	ID       string  `json:"id"`
+	Player   string  `json:"player"`
+	Username *string `json:"username,omitempty"`
+	Wins     *int    `json:"wins,omitempty"`
+	Active   *bool   `json:"active,omitempty"`
+}
+
+type dumpReplayRequest struct {
+	ID string `json:"id"`
+}
+
+type dumpReplayResult struct {
+	ID     string          `json:"id"`
+	Replay json.RawMessage `json:"replay"`
+}

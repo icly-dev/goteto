@@ -23,6 +23,9 @@ not play games itself, and replay files are not included in this repository.
 - Returns per-round and total recorded APM, PPS, and VS summaries.
 - Exposes inspectable frame views containing the board, falling piece cells,
   queue, hold state, incoming garbage, stats, attacks, and death state.
+- Composes new `.ttrm` replays from whole recorded rounds of loaded files
+  (clone, merge, remove, replace, reorder, player swaps, leaderboard
+  recalculation and edits) and dumps them back as one JSON response.
 - Runs as a sequential, line-oriented stdio process with no third-party Go
   dependencies.
 
