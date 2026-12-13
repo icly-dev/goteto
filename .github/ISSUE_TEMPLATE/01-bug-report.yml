@@ -6,10 +6,12 @@ body:
   - type: markdown
     attributes:
       value: |
-        Thanks for reporting. Please do **not** attach replay files (`.ttrm` / `.ttr`) or
-        `tetrio.js` — they are never committed to this repository. Describe the replay from
-        its `load` response instead, and paste only the minimal requests and responses
-        needed to reproduce the problem.
+        Thanks for reporting. Replay files (`.ttrm` / `.ttr`) may be attached when they
+        help reproduce or diagnose a bug. Drag and drop them into the issue, or link to
+        the replay if it is already hosted elsewhere.
+
+        Please paste the minimal requests and responses needed and describe the game
+        from its `load` response and `options` object.
   - type: checkboxes
     id: checks
     attributes:
@@ -17,7 +19,7 @@ body:
       options:
         - label: I have searched the existing issues for this problem.
           required: true
-        - label: This report contains no replay file, `tetrio.js`, or local filesystem paths.
+        - label: This report contains no sensitive or unrelated local filesystem paths.
           required: true
   - type: dropdown
     id: area
@@ -123,14 +125,44 @@ body:
   - type: textarea
     id: replay-metadata
     attributes:
-      label: Replay metadata (no file)
+      label: Replay metadata
       description: |
-        Copied from the `load` response so the failing input can be identified without
-        attaching it: format/version, gamemode, rounds, players, events, final_time_ms,
-        and any `problems` entries for the affected player.
+        Copied from the `load` response: format/version, gamemode, timestamp, rounds,
+        players, events, final_time_ms, and any `problems` entries for the affected
+        player. Together with the affected round/player above, this identifies the
+        failing replay.
       placeholder: |
-        version: 1, gamemode: versus, rounds: 13, players: 26, events: 40213,
-        final_time_ms: 612000, problems: none
+        version: 1, gamemode: versus, ts: 2025-01-01T00:00:00Z, rounds: 13,
+        players: 26, events: 40213, final_time_ms: 612000, problems: none
+  - type: textarea
+    id: replay-attachment
+    attributes:
+      label: Replay file attachment
+      description: |
+        Attach the relevant `.ttrm` or `.ttr` replay file to this issue after it is
+        opened. You can drag and drop the file into the issue text area. Add a short
+        link or filename here if you prefer to host the replay elsewhere.
+      placeholder: Attached replay filename or hosted replay link
+  - type: textarea
+    id: game-configuration
+    attributes:
+      label: Game configuration (for mismatches)
+      description: |
+        For a conformance mismatch, paste the affected player's `options` object from the
+        replay (usually the first `full` event's snapshot for that player's game). This is
+        especially useful when investigating without a replay attachment: most mismatches
+        trace to one of these values. Redact `username` and `gameid`; keep everything
+        else, including `seed` and `handling`. Skip this section for `load`/protocol/build
+        failures.
+      placeholder: |
+        {"version":19,"seed":1234,"bagtype":"7-bag","kickset":"tetrio",
+         "g":20,"gincrease":0,"gmargin":20,"gravitymay20g":false,
+         "boardwidth":10,"boardheight":20,"lockresets":15,"locktime":0.5,
+         "spinbonuses":"tetrio","combotable":"standard","garbageblocking":"recent",
+         "garbagetargetbonus":"none","passthrough":"none",
+         "handling":{"arr":0,"das":6,"sdf":41},"allow180":true,"allow_harddrop":true,
+         "mission_type":"mission_versus"}
+      render: json
   - type: textarea
     id: errors
     attributes:
@@ -140,14 +172,12 @@ body:
         status. Skip this section if the session completed normally.
       render: shell
   - type: textarea
-    id: evidence
+    id: supporting-evidence
     attributes:
-      label: Client evidence
+      label: Supporting evidence
       description: |
-        If the report claims the real client behaves differently, cite the evidence:
-        the `tetrio.js` identifier and line (e.g. from `grep -n "<identifier>" tetrio.js`)
-        or the bundle hash (`sha256sum tetrio.js`) you checked against. Otherwise, note
-        the recorded replay stats you compared against.
+        Optional links, hashes, screenshots, or other evidence that helps diagnose the
+        mismatch.
   - type: textarea
     id: anything-else
     attributes:
