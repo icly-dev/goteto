@@ -25,10 +25,17 @@ type Runner struct {
 	pending       []engine.AttackEvent
 }
 
+func roundRangeError(round, rounds int) error {
+	if rounds == 0 {
+		return fmt.Errorf("round %d out of range: no rounds", round)
+	}
+	return fmt.Errorf("round %d out of range 0..%d", round, rounds-1)
+}
+
 // An empty player is accepted only when the round has exactly one active player.
 func NewRunner(f *replay.File, round int, player string) (*Runner, error) {
 	if round < 0 || round >= len(f.Replay.Rounds) {
-		return nil, fmt.Errorf("sim: round %d out of range 0..%d", round, len(f.Replay.Rounds)-1)
+		return nil, roundRangeError(round, len(f.Replay.Rounds))
 	}
 	players := f.Replay.Rounds[round]
 	p, err := selectPlayer(players, player)
@@ -61,12 +68,12 @@ func selectPlayer(players []replay.Player, name string) (*replay.Player, error) 
 				continue
 			}
 			if found != nil {
-				return nil, fmt.Errorf("sim: round has multiple active players; select one by name")
+				return nil, fmt.Errorf("round has multiple active players; select one by name")
 			}
 			found = &players[i]
 		}
 		if found == nil {
-			return nil, fmt.Errorf("sim: round has no active players")
+			return nil, fmt.Errorf("round has no active players")
 		}
 		return found, nil
 	}
@@ -75,11 +82,11 @@ func selectPlayer(players []replay.Player, name string) (*replay.Player, error) 
 			continue
 		}
 		if !players[i].Active {
-			return nil, fmt.Errorf("sim: player %q is inactive in this round", name)
+			return nil, fmt.Errorf("player %q is inactive in this round", name)
 		}
 		return &players[i], nil
 	}
-	return nil, fmt.Errorf("sim: player %q is not in this round", name)
+	return nil, fmt.Errorf("player %q is not in this round", name)
 }
 
 func activeGameIDs(players []replay.Player) []int64 {
@@ -125,7 +132,7 @@ func (r *Runner) Step() bool {
 // Seek positions the runner after the given replay frame.
 func (r *Runner) Seek(frame int) error {
 	if frame < 0 || frame > r.last {
-		return fmt.Errorf("sim: frame %d out of range 0..%d", frame, r.last)
+		return fmt.Errorf("frame %d out of range 0..%d", frame, r.last)
 	}
 	if frame == r.processed {
 		return nil
@@ -139,7 +146,7 @@ func (r *Runner) Seek(frame int) error {
 		}
 		eng, err := engine.Restore(r.checkpoints[cp])
 		if err != nil {
-			return fmt.Errorf("sim: seek %d: %w", frame, err)
+			return fmt.Errorf("seek %d: %w", frame, err)
 		}
 		eng.SetAttackSink(r.collect)
 		r.eng = eng

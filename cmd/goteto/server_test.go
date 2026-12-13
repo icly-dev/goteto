@@ -101,6 +101,9 @@ func TestServerLoadInspectStreamSimulate(t *testing.T) {
 	if inspect.Player != "alice" || len(inspect.Frames) != 2 {
 		t.Fatalf("inspect = %+v", inspect)
 	}
+	if inspect.ID != "r1" {
+		t.Fatalf("inspect id = %q, want r1", inspect.ID)
+	}
 	if inspect.Frames[0].Attacks == nil {
 		t.Fatal("inspect attacks is nil, want an empty array")
 	}
@@ -112,6 +115,9 @@ func TestServerLoadInspectStreamSimulate(t *testing.T) {
 	if !streamEnd.Done || streamEnd.From != 0 || streamEnd.To != 1 {
 		t.Fatalf("stream end = %+v", streamEnd)
 	}
+	if streamEnd.ID != "r1" {
+		t.Fatalf("stream id = %q, want r1", streamEnd.ID)
+	}
 
 	var simulation simulateResponse
 	if err := json.Unmarshal(responses[6].Data, &simulation); err != nil {
@@ -120,6 +126,9 @@ func TestServerLoadInspectStreamSimulate(t *testing.T) {
 	if len(simulation.Results) != 1 || simulation.Summary.Players != 1 || simulation.Summary.Errors != 0 {
 		t.Fatalf("simulate = %+v", simulation)
 	}
+	if simulation.ID != "r1" {
+		t.Fatalf("simulate id = %q, want r1", simulation.ID)
+	}
 
 	var summary summaryResponse
 	if err := json.Unmarshal(responses[7].Data, &summary); err != nil {
@@ -127,6 +136,9 @@ func TestServerLoadInspectStreamSimulate(t *testing.T) {
 	}
 	if len(summary.Players) != 1 || summary.Players[0].Username != "alice" {
 		t.Fatalf("summary = %+v", summary)
+	}
+	if summary.ID != "r1" {
+		t.Fatalf("summary id = %q, want r1", summary.ID)
 	}
 	if summary.Players[0].Total.Frames != 5 || len(summary.Players[0].Rounds) != 1 {
 		t.Fatalf("summary totals = %+v", summary.Players[0])

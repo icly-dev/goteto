@@ -23,6 +23,7 @@ func (s *server) simulate(req request) error {
 	}
 	results := sim.RunFileFilter(lf.File, round, data.Player)
 	out := simulateResponse{
+		ID:      lf.ID,
 		File:    lf.Path,
 		Results: make([]simulateResult, 0, len(results)),
 	}

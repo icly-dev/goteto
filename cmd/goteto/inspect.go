@@ -33,6 +33,7 @@ func (s *server) inspect(req request) error {
 		return fmt.Errorf("inspect: %w", err)
 	}
 	return s.respond("inspect", inspectResult{
+		ID:        lf.ID,
 		File:      lf.Path,
 		Round:     r.Round(),
 		Player:    r.Player(),
@@ -82,6 +83,7 @@ func (s *server) stream(req request) error {
 		}
 	}
 	return s.respond("stream", streamResult{
+		ID:        lf.ID,
 		File:      lf.Path,
 		Round:     r.Round(),
 		Player:    r.Player(),

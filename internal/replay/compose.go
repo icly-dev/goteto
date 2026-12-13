@@ -3,6 +3,7 @@ package replay
 import (
 	"encoding/json"
 	"fmt"
+	"strings"
 )
 
 func (f *File) IsMultilog() bool {
@@ -14,6 +15,13 @@ func (f *File) shapeErr() error {
 		return fmt.Errorf("rounds are not raw-preserved")
 	}
 	return nil
+}
+
+func outOfRange(what string, idx, n int, empty string) error {
+	if n == 0 {
+		return fmt.Errorf("%s %d out of range: %s", what, idx, empty)
+	}
+	return fmt.Errorf("%s %d out of range 0..%d", what, idx, n-1)
 }
 
 func decodeRawRound(raws []json.RawMessage) ([]Player, error) {
@@ -107,14 +115,17 @@ func (f *File) unionUsers(players []Player) {
 }
 
 func (f *File) AppendRound(src *File, round int) error {
-	if src == nil || !src.IsMultilog() {
+	if src == nil {
 		return fmt.Errorf("source is not a multilog (.ttrm) replay")
 	}
 	if err := f.shapeErr(); err != nil {
 		return err
 	}
 	if round < 0 || round >= len(src.Replay.Rounds) {
-		return fmt.Errorf("round %d out of range 0..%d", round, len(src.Replay.Rounds)-1)
+		return outOfRange("round", round, len(src.Replay.Rounds), "source has no rounds")
+	}
+	if !src.IsMultilog() {
+		return fmt.Errorf("source is not a multilog (.ttrm) replay")
 	}
 	players, err := decodeRawRound(src.RawRounds[round])
 	if err != nil {
@@ -135,7 +146,7 @@ func (f *File) RemoveRound(round int) error {
 		return err
 	}
 	if round < 0 || round >= len(f.Replay.Rounds) {
-		return fmt.Errorf("round %d out of range 0..%d", round, len(f.Replay.Rounds)-1)
+		return outOfRange("round", round, len(f.Replay.Rounds), "no rounds")
 	}
 	f.Replay.Rounds = append(f.Replay.Rounds[:round], f.Replay.Rounds[round+1:]...)
 	f.RawRounds = append(f.RawRounds[:round], f.RawRounds[round+1:]...)
@@ -144,17 +155,20 @@ func (f *File) RemoveRound(round int) error {
 }
 
 func (f *File) ReplaceRound(round int, src *File, srcRound int) error {
-	if src == nil || !src.IsMultilog() {
+	if src == nil {
 		return fmt.Errorf("source is not a multilog (.ttrm) replay")
 	}
 	if err := f.shapeErr(); err != nil {
 		return err
 	}
 	if round < 0 || round >= len(f.Replay.Rounds) {
-		return fmt.Errorf("round %d out of range 0..%d", round, len(f.Replay.Rounds)-1)
+		return outOfRange("round", round, len(f.Replay.Rounds), "no rounds")
 	}
 	if srcRound < 0 || srcRound >= len(src.Replay.Rounds) {
-		return fmt.Errorf("source round %d out of range 0..%d", srcRound, len(src.Replay.Rounds)-1)
+		return outOfRange("source round", srcRound, len(src.Replay.Rounds), "source has no rounds")
+	}
+	if !src.IsMultilog() {
+		return fmt.Errorf("source is not a multilog (.ttrm) replay")
 	}
 	players, err := decodeRawRound(src.RawRounds[srcRound])
 	if err != nil {
@@ -173,10 +187,10 @@ func (f *File) MoveRound(from, to int) error {
 	}
 	n := len(f.Replay.Rounds)
 	if from < 0 || from >= n {
-		return fmt.Errorf("from %d out of range 0..%d", from, n-1)
+		return outOfRange("from", from, n, "no rounds")
 	}
 	if to < 0 || to >= n {
-		return fmt.Errorf("to %d out of range 0..%d", to, n-1)
+		return outOfRange("to", to, n, "no rounds")
 	}
 	if from == to {
 		return nil
@@ -209,14 +223,14 @@ func (f *File) SwapPlayers(round, from, to int) error {
 		return err
 	}
 	if round < 0 || round >= len(f.Replay.Rounds) {
-		return fmt.Errorf("round %d out of range 0..%d", round, len(f.Replay.Rounds)-1)
+		return outOfRange("round", round, len(f.Replay.Rounds), "no rounds")
 	}
 	players := f.Replay.Rounds[round]
 	if from < 0 || from >= len(players) {
-		return fmt.Errorf("from %d out of range 0..%d", from, len(players)-1)
+		return outOfRange("from", from, len(players), "round has no players")
 	}
 	if to < 0 || to >= len(players) {
-		return fmt.Errorf("to %d out of range 0..%d", to, len(players)-1)
+		return outOfRange("to", to, len(players), "round has no players")
 	}
 	players[from], players[to] = players[to], players[from]
 	raw := f.RawRounds[round]
@@ -261,18 +275,26 @@ func (f *File) EditLeaderboard(player string, username *string, wins *int, activ
 	}
 	match := -1
 	var matchID, oldUsername string
-	matches := 0
+	var candidates []string
 	for i, raw := range f.RawLeaderboard {
 		m := decodeEntryMap(raw)
 		id := entryPersonID(m)
 		name := rawStringField(m, "username")
 		if (id != "" && id == player) || name == player {
-			match, matches = i, matches+1
+			match = i
 			matchID, oldUsername = id, name
+			candidate := id
+			if candidate == "" {
+				candidate = name
+			}
+			candidates = append(candidates, candidate)
 		}
 	}
-	if matches != 1 {
-		return fmt.Errorf("player %q matches %d leaderboard entries, want exactly 1", player, matches)
+	if len(candidates) != 1 {
+		if len(candidates) > 1 {
+			return fmt.Errorf("player %q matches %d leaderboard entries (%s), want exactly 1: select by entry id", player, len(candidates), strings.Join(candidates, ", "))
+		}
+		return fmt.Errorf("player %q matches %d leaderboard entries, want exactly 1", player, len(candidates))
 	}
 	m := decodeEntryMap(f.RawLeaderboard[match])
 	if username != nil {
@@ -372,6 +394,7 @@ func (f *File) recalcLeaderboard() {
 		stats["vsscore"] = mustMarshal(vs)
 		stats["garbagesent"] = mustMarshal(a.sent)
 		stats["garbagereceived"] = mustMarshal(a.received)
+		// Recorded 1v1 leaderboard kills equal rounds won, not the per-round stats.kills ledger.
 		stats["kills"] = mustMarshal(a.wins)
 		stats["btb"] = mustMarshal(a.btb)
 		stats["rank"] = mustMarshal(len(f.Replay.Rounds))
@@ -437,11 +460,11 @@ func (f *File) recalcLeaderboard() {
 }
 
 func (f *File) Dump() ([]byte, error) {
-	if !f.IsMultilog() {
-		return nil, fmt.Errorf("not a multilog (.ttrm) replay")
-	}
 	if len(f.Replay.Rounds) == 0 {
 		return nil, fmt.Errorf("no rounds to dump")
+	}
+	if !f.IsMultilog() {
+		return nil, fmt.Errorf("not a multilog (.ttrm) replay")
 	}
 	if f.RawHeader == nil {
 		return nil, fmt.Errorf("no template")

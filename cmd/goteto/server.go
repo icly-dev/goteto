@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"runtime/debug"
 	"sort"
 	"strings"
 
@@ -67,7 +68,7 @@ func (s *server) handle(req request) error {
 		return s.hello(req)
 	}
 	if !s.negotiated {
-		return errors.New("protocol: hello required before other commands")
+		return errors.New(`hello required before other commands: send {"command":"hello","data":{"version":1}} first`)
 	}
 	switch req.Command {
 	case "ping":
@@ -129,10 +130,39 @@ func (s *server) hello(req request) error {
 		return errors.New("hello: version is required")
 	}
 	if *data.Version != protocolVersion {
-		return fmt.Errorf("hello: unsupported protocol version %d", *data.Version)
+		return fmt.Errorf("hello: unsupported protocol version %d (this server speaks %d)", *data.Version, protocolVersion)
 	}
 	s.negotiated = true
-	return s.respond("hello", helloResult{Version: protocolVersion})
+	return s.respond("hello", helloResult{Version: protocolVersion, Commands: commandNames, Build: buildID()})
+}
+
+var commandNames = []string{
+	"hello", "ping", "load", "list", "unload", "inspect", "stream", "simulate", "summary",
+	"create_replay", "merge_round", "remove_round", "replace_round", "move_round", "swap_players",
+	"show_leaderboard", "edit_leaderboard", "dump_replay",
+}
+
+func buildID() string {
+	info, ok := debug.ReadBuildInfo()
+	if !ok {
+		return ""
+	}
+	revision := ""
+	for _, setting := range info.Settings {
+		if setting.Key == "vcs.revision" {
+			revision = setting.Value
+		}
+	}
+	if revision != "" {
+		if len(revision) > 12 {
+			revision = revision[:12]
+		}
+		return revision
+	}
+	if info.Main.Version != "" && info.Main.Version != "(devel)" {
+		return info.Main.Version
+	}
+	return ""
 }
 
 func (s *server) load(req request) error {
@@ -195,8 +225,8 @@ func (s *server) unload(req request) error {
 	if err != nil {
 		return fmt.Errorf("unload data: %w", err)
 	}
-	if _, ok := s.files[data.ID]; !ok {
-		return fmt.Errorf("unload: unknown file id %q", data.ID)
+	if _, err := s.file(data.ID); err != nil {
+		return fmt.Errorf("unload: %w", err)
 	}
 	delete(s.files, data.ID)
 	return s.respond("unload", map[string]any{"id": data.ID, "unloaded": true})

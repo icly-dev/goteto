@@ -25,7 +25,9 @@ type helloRequest struct {
 }
 
 type helloResult struct {
-	Version int `json:"version"`
+	Version  int      `json:"version"`
+	Commands []string `json:"commands"`
+	Build    string   `json:"build"`
 }
 
 func decodeData[T any](raw json.RawMessage) (T, error) {
@@ -103,6 +105,7 @@ type frameData struct {
 }
 
 type inspectResult struct {
+	ID        string      `json:"id"`
 	File      string      `json:"file"`
 	Round     int         `json:"round"`
 	Player    string      `json:"player"`
@@ -111,6 +114,7 @@ type inspectResult struct {
 }
 
 type streamResult struct {
+	ID        string `json:"id"`
 	File      string `json:"file"`
 	Round     int    `json:"round"`
 	Player    string `json:"player"`
@@ -126,6 +130,7 @@ type summaryRequest struct {
 }
 
 type summaryResponse struct {
+	ID      string          `json:"id"`
 	File    string          `json:"file"`
 	Players []playerSummary `json:"players"`
 }
@@ -203,6 +208,7 @@ type simulateSummary struct {
 }
 
 type simulateResponse struct {
+	ID      string           `json:"id"`
 	File    string           `json:"file"`
 	Results []simulateResult `json:"results"`
 	Summary simulateSummary  `json:"summary"`
@@ -216,32 +222,32 @@ type createReplayRequest struct {
 type mergeRoundRequest struct {
 	ID       string `json:"id"`
 	SourceID string `json:"source_id"`
-	Round    int    `json:"round"`
+	Round    *int   `json:"round"`
 }
 
 type removeRoundRequest struct {
 	ID    string `json:"id"`
-	Round int    `json:"round"`
+	Round *int   `json:"round"`
 }
 
 type replaceRoundRequest struct {
 	ID          string `json:"id"`
-	Round       int    `json:"round"`
+	Round       *int   `json:"round"`
 	SourceID    string `json:"source_id"`
-	SourceRound int    `json:"source_round"`
+	SourceRound *int   `json:"source_round"`
 }
 
 type moveRoundRequest struct {
 	ID   string `json:"id"`
-	From int    `json:"from"`
-	To   int    `json:"to"`
+	From *int   `json:"from"`
+	To   *int   `json:"to"`
 }
 
 type swapPlayersRequest struct {
 	ID    string `json:"id"`
-	Round int    `json:"round"`
-	From  int    `json:"from"`
-	To    int    `json:"to"`
+	Round *int   `json:"round"`
+	From  *int   `json:"from"`
+	To    *int   `json:"to"`
 }
 
 type showLeaderboardRequest struct {

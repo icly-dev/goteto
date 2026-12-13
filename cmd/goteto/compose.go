@@ -15,9 +15,31 @@ func (s *server) mutableFile(id, command string) (*loadedFile, error) {
 		return nil, fmt.Errorf("%s: %w", command, err)
 	}
 	if !lf.mutable {
-		return nil, fmt.Errorf("%s: %q is not a composed replay", command, id)
+		return nil, fmt.Errorf("%s: %q is not a composed replay: use create_replay to create a mutable replay", command, id)
 	}
 	return lf, nil
+}
+
+func requiredInt(command, field string, v *int) (int, error) {
+	if v == nil {
+		return 0, fmt.Errorf("%s: %s is required", command, field)
+	}
+	return *v, nil
+}
+
+func multilogSource(command, sourceID string, lf *loadedFile) error {
+	if lf.mutable || lf.File.IsMultilog() {
+		return nil
+	}
+	return fmt.Errorf("%s: source %q is not a multilog (.ttrm) replay: .ttr single-game files cannot contribute rounds", command, sourceID)
+}
+
+func sourceID(command, raw string) (string, error) {
+	id := strings.TrimSpace(raw)
+	if id == "" {
+		return "", fmt.Errorf("%s: source_id is required", command)
+	}
+	return id, nil
 }
 
 func (s *server) resetRunners(lf *loadedFile) {
@@ -38,9 +60,13 @@ func (s *server) createReplay(req request) error {
 	}
 	buf := &replay.File{Source: id}
 	if data.SourceID != "" {
-		src, err := s.file(strings.TrimSpace(data.SourceID))
+		srcID := strings.TrimSpace(data.SourceID)
+		src, err := s.file(srcID)
 		if err != nil {
 			return fmt.Errorf("create_replay: %w", err)
+		}
+		if err := multilogSource("create_replay", srcID, src); err != nil {
+			return err
 		}
 		for i := range src.File.Replay.Rounds {
 			if err := buf.AppendRound(src.File, i); err != nil {
@@ -67,11 +93,22 @@ func (s *server) mergeRound(req request) error {
 	if err != nil {
 		return err
 	}
-	src, err := s.file(strings.TrimSpace(data.SourceID))
+	srcID, err := sourceID("merge_round", data.SourceID)
+	if err != nil {
+		return err
+	}
+	round, err := requiredInt("merge_round", "round", data.Round)
+	if err != nil {
+		return err
+	}
+	src, err := s.file(srcID)
 	if err != nil {
 		return fmt.Errorf("merge_round: %w", err)
 	}
-	if err := lf.File.AppendRound(src.File, data.Round); err != nil {
+	if err := multilogSource("merge_round", srcID, src); err != nil {
+		return err
+	}
+	if err := lf.File.AppendRound(src.File, round); err != nil {
 		return fmt.Errorf("merge_round: %w", err)
 	}
 	s.resetRunners(lf)
@@ -87,7 +124,11 @@ func (s *server) removeRound(req request) error {
 	if err != nil {
 		return err
 	}
-	if err := lf.File.RemoveRound(data.Round); err != nil {
+	round, err := requiredInt("remove_round", "round", data.Round)
+	if err != nil {
+		return err
+	}
+	if err := lf.File.RemoveRound(round); err != nil {
 		return fmt.Errorf("remove_round: %w", err)
 	}
 	s.resetRunners(lf)
@@ -103,11 +144,26 @@ func (s *server) replaceRound(req request) error {
 	if err != nil {
 		return err
 	}
-	src, err := s.file(strings.TrimSpace(data.SourceID))
+	srcID, err := sourceID("replace_round", data.SourceID)
+	if err != nil {
+		return err
+	}
+	round, err := requiredInt("replace_round", "round", data.Round)
+	if err != nil {
+		return err
+	}
+	sourceRound, err := requiredInt("replace_round", "source_round", data.SourceRound)
+	if err != nil {
+		return err
+	}
+	src, err := s.file(srcID)
 	if err != nil {
 		return fmt.Errorf("replace_round: %w", err)
 	}
-	if err := lf.File.ReplaceRound(data.Round, src.File, data.SourceRound); err != nil {
+	if err := multilogSource("replace_round", srcID, src); err != nil {
+		return err
+	}
+	if err := lf.File.ReplaceRound(round, src.File, sourceRound); err != nil {
 		return fmt.Errorf("replace_round: %w", err)
 	}
 	s.resetRunners(lf)
@@ -123,7 +179,15 @@ func (s *server) moveRound(req request) error {
 	if err != nil {
 		return err
 	}
-	if err := lf.File.MoveRound(data.From, data.To); err != nil {
+	from, err := requiredInt("move_round", "from", data.From)
+	if err != nil {
+		return err
+	}
+	to, err := requiredInt("move_round", "to", data.To)
+	if err != nil {
+		return err
+	}
+	if err := lf.File.MoveRound(from, to); err != nil {
 		return fmt.Errorf("move_round: %w", err)
 	}
 	s.resetRunners(lf)
@@ -139,7 +203,19 @@ func (s *server) swapPlayers(req request) error {
 	if err != nil {
 		return err
 	}
-	if err := lf.File.SwapPlayers(data.Round, data.From, data.To); err != nil {
+	round, err := requiredInt("swap_players", "round", data.Round)
+	if err != nil {
+		return err
+	}
+	from, err := requiredInt("swap_players", "from", data.From)
+	if err != nil {
+		return err
+	}
+	to, err := requiredInt("swap_players", "to", data.To)
+	if err != nil {
+		return err
+	}
+	if err := lf.File.SwapPlayers(round, from, to); err != nil {
 		return fmt.Errorf("swap_players: %w", err)
 	}
 	s.resetRunners(lf)

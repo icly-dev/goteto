@@ -113,7 +113,7 @@ field.
 
 ```json
 {"command":"hello","data":{"version":1}}
-{"command":"hello","data":{"version":1}}
+{"command":"hello","data":{"version":1,"commands":["hello","ping","load","list","unload","inspect","stream","simulate","summary","create_replay","merge_round","remove_round","replace_round","move_round","swap_players","show_leaderboard","edit_leaderboard","dump_replay"],"build":"<rev>"}}
 ```
 
 - A session starts unnegotiated. Until a `hello` succeeds, every other
@@ -124,7 +124,10 @@ field.
   version greater than `1`, or a non-integer `version` is an `error`
   response, and the session remains unnegotiated, so the client may retry
   with a supported version.
-- A successful `hello` answers `hello` with `{"version": 1}` and unlocks
+- A successful `hello` answers `hello` with
+  `{"version": 1, "commands": [...], "build": "..."}` — the version, the
+  command names this build supports, and a build identifier (short VCS
+  revision or module version, possibly empty) — and unlocks
   all other commands. Repeating `hello` with `1` succeeds again; repeating
   it with an unsupported version is an `error` but does not tear down the
   already-negotiated session.
@@ -175,7 +178,7 @@ the next request is processed normally:
 | `data` field | Meaning |
 | --- | --- |
 | `request` | The `command` of the failed request. Empty string `""` if the line could not be decoded as a request object at all. |
-| `message` | Human-readable description, prefixed with the command where applicable (e.g. `"load: path is required"`, `"inspect: sim: round 9 out of range 0..0"`). |
+| `message` | Human-readable description, prefixed with the command where applicable (e.g. `"load: path is required"`, `"inspect: round 9 out of range 0..0"`, `"merge_round: source_id is required"`). |
 
 Clients should branch on `command`/`request`, not parse `message` text —
 wording is diagnostic, not contractual.
@@ -231,11 +234,14 @@ Request data:
 | --- | --- | --- | --- |
 | `version` | int | yes | Protocol version. Must be `1`; any other value, or an omitted `version`, is an `error` response. |
 
-Response `data` is `{"version": 1}`.
+Response `data` is `{"version": 1, "commands": [...], "build": "..."}`:
+`commands` lists every command name this build supports (check it before
+sending a newer command), and `build` is a short VCS revision or module
+version, possibly empty.
 
 ```json
 {"command":"hello","data":{"version":1}}
-{"command":"hello","data":{"version":1}}
+{"command":"hello","data":{"version":1,"commands":["hello","ping","load","list","unload","inspect","stream","simulate","summary","create_replay","merge_round","remove_round","replace_round","move_round","swap_players","show_leaderboard","edit_leaderboard","dump_replay"],"build":"<rev>"}}
 ```
 
 ### `ping`
@@ -318,16 +324,23 @@ round and index 1 in the next.
 Whenever rounds are added, removed, or replaced, the leaderboard is
 **recalculated** from the buffer's current rounds: per person, `wins`
 counts rounds whose recorded `gameoverreason` is `"winner"`, and
-`garbagesent`/`garbagereceived`/`kills`/`btb`/`rank` plus
+`garbagesent`/`garbagereceived`/`btb`/`rank` plus
 `apm`/`pps`/`vsscore` are recomputed from the summed recorded stats
 (`apm = attack·3600/frames`, `pps = pieces·60/frames`,
 `vsscore = (attack+cleared)·6000/frames`, frames summed over that person's
-rounds; `rank` is the buffer's round count). Entries for persons no longer
+rounds; `rank` is the buffer's round count). `kills` mirrors `wins`:
+in recorded 1v1 multilogs the leaderboard's kills equal rounds won, which
+differs from the per-round `stats.kills` ledger. Entries for persons no longer
 in any round drop out; new persons get synthesized entries. Other recorded
 entry fields (`active`, `targetingfactor`, `stats.altitude`, …) carry over
 from the adopted entry. `edit_leaderboard` patches therefore persist only
 until the next round change recalculates `wins` and `stats` again; a
 `username` patch is never overwritten by recalculation.
+
+All index fields of the compose commands (`round`, `source_round`,
+`from`, `to`) are **required**: omitting one is an `error` response
+(`"<command>: round is required"`, etc.), never a silent default.
+`merge_round` and `replace_round` likewise require `source_id`.
 
 ### `create_replay`
 
@@ -441,8 +454,8 @@ Request data:
 | `round` | int | no | Only this zero-based round. **Omit** for all rounds — note `round: 0` is a real filter meaning round 0, while an absent (or `null`) `round` means all rounds. |
 | `player` | string | no | Only the player with this exact username. Omit or `""` for all active players. A username that matches nobody is not an error: it yields empty `results`. |
 
-Response `data`: `{"file": string, "results": simulateResult[], "summary": simulateSummary}`.
-`file` is the loaded path. Each result compares one simulated game
+Response `data`: `{"id": string, "file": string, "results": simulateResult[], "summary": simulateSummary}`.
+`id` is the requested file/buffer ID; `file` is its loaded path (`""` for a composed buffer). Each result compares one simulated game
 (plain names) with its recorded counterpart (`want_*` names):
 
 | Field | Meaning |
@@ -486,7 +499,7 @@ Request data:
 | `id` | string | yes | Loaded replay ID. |
 | `player` | string | no | One player, matched by username **or** player ID. Omit for all active players. No match is an `error` response (`"summary: no active stats for player \"…\""`), unlike `simulate`. |
 
-Response `data`: `{"file": string, "players": playerSummary[]}`, grouped
+Response `data`: `{"id": string, "file": string, "players": playerSummary[]}`, grouped
 by player (player ID, falling back to username) in first-appearance order.
 Each `playerSummary` is
 `{"id": string, "username": string, "rounds": roundSummary[], "total": rateSummary}`
@@ -525,8 +538,9 @@ The range must lie within `0..last_frame` (the player's recorded frame
 count); anything else is an `error` response naming the offending range.
 
 Response `data`:
-`{"file": string, "round": int, "player": string, "last_frame": int, "frames": frameData[]}`,
-where `file` is the loaded path, `round`/`player` are the resolved round
+`{"id": string, "file": string, "round": int, "player": string, "last_frame": int, "frames": frameData[]}`,
+where `id` is the requested file/buffer ID, `file` is its loaded path
+(`""` for a composed buffer), `round`/`player` are the resolved round
 and username, and `last_frame` is the player's final frame. Each
 `frameData` is `{"frame": int, "view": view, "attacks": attackEvent[]}`;
 `attacks` is `[]` for frames with no attacks. See
@@ -543,7 +557,8 @@ rules, but defaults and output differ.
   `frame <= to <= last_frame`.)
 - The response is one `{"command":"frame","data":frameData}` per frame in
   the inclusive range, followed by one final response:
-  `{"command":"stream","data":{"file": string, "round": int, "player": string, "from": int, "to": int, "last_frame": int, "done": true}}`.
+  `{"command":"stream","data":{"id": string, "file": string, "round": int, "player": string, "from": int, "to": int, "last_frame": int, "done": true}}`
+  (`id`/`file` as in `inspect`).
 - Validation happens before the first `frame` response, so a bad range is
   a single `error` response with no preceding frames. If the runner stops
   mid-stream, an `error` response follows the frames already sent and no
@@ -630,7 +645,7 @@ elided as `{ "...": "..." }`):
 
 ```json
 {"command":"hello","data":{"version":1}}
-{"command":"hello","data":{"version":1}}
+{"command":"hello","data":{"version":1,"commands":["hello","ping","load","list","unload","inspect","stream","simulate","summary","create_replay","merge_round","remove_round","replace_round","move_round","swap_players","show_leaderboard","edit_leaderboard","dump_replay"],"build":"<rev>"}}
 {"command":"ping","data":{}}
 {"command":"pong","data":{}}
 {"command":"load","data":{"path":"/replays/test.ttr"}}

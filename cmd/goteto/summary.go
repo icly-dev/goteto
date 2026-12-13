@@ -61,7 +61,7 @@ func (s *server) summary(req request) error {
 		return fmt.Errorf("summary: no active players")
 	}
 
-	out := summaryResponse{File: lf.Path, Players: make([]playerSummary, 0, len(order))}
+	out := summaryResponse{ID: lf.ID, File: lf.Path, Players: make([]playerSummary, 0, len(order))}
 	for _, key := range order {
 		a := byKey[key]
 		a.total.Seconds, a.total.APM, a.total.PPS, a.total.VS = rates(

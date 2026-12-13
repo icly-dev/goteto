@@ -206,6 +206,16 @@ func TestServerComposeReplay(t *testing.T) {
 	if err := json.Unmarshal(dumpedSim[2].Data, &got); err != nil {
 		t.Fatal(err)
 	}
+	if got.ID != "r1" {
+		t.Fatalf("simulate id = %q, want r1", got.ID)
+	}
+	var simInline simulateResponse
+	if err := json.Unmarshal(responses[9].Data, &simInline); err != nil {
+		t.Fatal(err)
+	}
+	if simInline.ID != "custom_1" {
+		t.Fatalf("composed simulate id = %q, want custom_1", simInline.ID)
+	}
 	if len(got.Results) != len(wantResults) {
 		t.Fatalf("dumped simulate players = %d, want %d", len(got.Results), len(wantResults))
 	}
@@ -272,9 +282,101 @@ func TestServerComposeCloneEditErrors(t *testing.T) {
 	if afterRemove.Rounds != 1 {
 		t.Fatalf("after remove rounds = %d", afterRemove.Rounds)
 	}
+	if got := wireErrorMessage(t, responses[8]); got != "dump_replay: no rounds to dump" {
+		t.Fatalf("empty dump message = %q", got)
+	}
 	loaded := lbEntry(t, responses[12], "alice")
 	if loaded["wins"] != float64(7) {
 		t.Fatalf("loaded file leaderboard wins = %v, want recorded 7 (no recalc without compose)", loaded["wins"])
+	}
+}
+
+func wireErrorMessage(t *testing.T, res wireResponse) string {
+	t.Helper()
+	var e struct {
+		Request string `json:"request"`
+		Message string `json:"message"`
+	}
+	if err := json.Unmarshal(res.Data, &e); err != nil {
+		t.Fatal(err)
+	}
+	return e.Message
+}
+
+func TestServerHelloListsCommands(t *testing.T) {
+	responses := runTestServer(t, `{"command":"hello","data":{"version":1}}`)
+	if len(responses) != 1 || responses[0].Command != "hello" {
+		t.Fatalf("responses = %+v", responses)
+	}
+	var hello helloResult
+	if err := json.Unmarshal(responses[0].Data, &hello); err != nil {
+		t.Fatal(err)
+	}
+	if hello.Version != 1 {
+		t.Fatalf("hello version = %d", hello.Version)
+	}
+	seen := make(map[string]bool)
+	for _, c := range hello.Commands {
+		seen[c] = true
+	}
+	for _, want := range []string{"hello", "load", "simulate", "create_replay", "merge_round", "swap_players", "edit_leaderboard", "dump_replay"} {
+		if !seen[want] {
+			t.Fatalf("hello commands %v missing %q", hello.Commands, want)
+		}
+	}
+}
+
+func TestServerComposeRequiredFields(t *testing.T) {
+	pa, _ := composeFixtures(t)
+	responses := runTestServer(t,
+		`{"command":"hello","data":{"version":1}}`,
+		`{"command":"load","data":{"path":`+strconv.Quote(pa)+`}}`,
+		`{"command":"create_replay","data":{"id":"clone1","source_id":"r1"}}`,
+		`{"command":"create_replay","data":{"id":"empty1"}}`,
+		`{"command":"remove_round","data":{"id":"clone1"}}`,
+		`{"command":"move_round","data":{"id":"clone1","from":0}}`,
+		`{"command":"swap_players","data":{"id":"clone1","round":0,"from":0}}`,
+		`{"command":"merge_round","data":{"id":"clone1","round":0}}`,
+		`{"command":"replace_round","data":{"id":"clone1","round":0,"source_id":"r1"}}`,
+		`{"command":"remove_round","data":{"id":"empty1","round":0}}`,
+		`{"command":"dump_replay","data":{"id":"clone1"}}`,
+	)
+	want := []string{"hello", "load", "create_replay", "create_replay", "error", "error", "error", "error", "error", "error", "dump_replay"}
+	if len(responses) != len(want) {
+		t.Fatalf("responses = %d, want %d", len(responses), len(want))
+	}
+	for i, command := range want {
+		if responses[i].Command != command {
+			t.Fatalf("response %d = %q, want %q (%s)", i, responses[i].Command, command, responses[i].Data)
+		}
+	}
+	wantMessages := map[int]string{
+		4: "remove_round: round is required",
+		5: "move_round: to is required",
+		6: "swap_players: to is required",
+		7: "merge_round: source_id is required",
+		8: "replace_round: source_round is required",
+		9: "remove_round: round 0 out of range: no rounds",
+	}
+	for i, wantMessage := range wantMessages {
+		if got := wireErrorMessage(t, responses[i]); got != wantMessage {
+			t.Fatalf("response %d message = %q, want %q", i, got, wantMessage)
+		}
+	}
+	var dump dumpReplayResult
+	if err := json.Unmarshal(responses[10].Data, &dump); err != nil {
+		t.Fatal(err)
+	}
+	var doc struct {
+		Replay struct {
+			Rounds []json.RawMessage `json:"rounds"`
+		} `json:"replay"`
+	}
+	if err := json.Unmarshal(dump.Replay, &doc); err != nil {
+		t.Fatal(err)
+	}
+	if len(doc.Replay.Rounds) != 2 {
+		t.Fatalf("dump rounds after failed edits = %d, want 2 (buffer unchanged)", len(doc.Replay.Rounds))
 	}
 }
 
