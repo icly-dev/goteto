@@ -31,11 +31,12 @@ type AttackEvent struct {
 	B2BAfter  int `json:"b2b_after"`
 	Combo     int `json:"combo"`
 
-	Multiplier  float64 `json:"multiplier"`
-	NormalRaw   float64 `json:"normal_raw"`
-	Special     int     `json:"special"`
-	SurgeRaw    int     `json:"surge_raw"`
-	AllClearRaw int     `json:"allclear_raw"`
+	Multiplier float64 `json:"multiplier"`
+	NormalRaw  float64 `json:"normal_raw"`
+	// Special is the flat garbage-clear bonus folded into the normal packet.
+	Special     int `json:"special"`
+	SurgeRaw    int `json:"surge_raw"`
+	AllClearRaw int `json:"allclear_raw"`
 
 	Packets []AttackPacket `json:"packets"`
 }

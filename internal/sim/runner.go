@@ -104,7 +104,8 @@ func (r *Runner) Player() string { return r.player }
 func (r *Runner) Round() int { return r.round }
 
 // Frame is the replay frame whose inputs produced the current state, or -1
-// before the first step.
+// before the first step. View().Frame is the engine counter, one ahead after a
+// step.
 func (r *Runner) Frame() int { return r.processed }
 
 // View returns the current engine state.
