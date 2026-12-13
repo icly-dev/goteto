@@ -54,53 +54,21 @@ printf '%s\n' \
 `load` returns an in-memory ID such as `r1`. Use that ID in later requests.
 Loaded files remain in memory until `unload`, `shutdown`, or EOF on stdin.
 
-## Protocol
+## Documentation
 
-Each request is one JSON object per stdin line:
+- [Overview](docs/overview.md) — what goteto does and does not do, how a
+  session works, determinism, and architecture.
+- [JSONL communication](docs/jsonl-communication.md) — the stdio protocol
+  reference: framing, session lifecycle, errors, every command and its
+  request/response fields, frame views, and a worked example.
 
-```json
-{"command":"load","data":{"path":"replay.ttrm"}}
-```
-
-Each response is one JSON object per stdout line:
-
-```json
-{"command":"<response-command>","data":{}}
-```
-
-Requests are handled sequentially. `stream` is the exception to the usual
-one-request/one-response pattern: it emits one `frame` response per frame,
-followed by a final `stream` response. Handler errors return an `error`
-response and do not stop the server.
-
-| Command    | Request `data` | Description |
-| --- | --- | --- |
-| `ping`     | `{}` | Returns `pong`. |
-| `load`     | `{"path":"..."}` | Loads a replay and returns its assigned ID and metadata. |
-| `list`     | `{}` | Lists loaded replay files. |
-| `unload`   | `{"id":"r1"}` | Removes a loaded replay from memory. |
-| `simulate` | `{"id":"r1","round":0,"player":"name"}` | Simulates matching player/round games and compares them with recorded stats. `round` and `player` are optional filters. |
-| `summary`  | `{"id":"r1","player":"name"}` | Returns recorded per-round and total APM, PPS, and VS. `player` is optional and may be a username or player ID. |
-| `inspect`  | `{"id":"r1","round":0,"player":"name","frame":926,"to":926}` | Returns frames from `frame` through `to`, inclusive. `to` defaults to `frame`. |
-| `stream`   | Same fields as `inspect` | Emits one `frame` response per frame, then a final `stream` response. Without `to`, streams through the last frame. |
-| `shutdown` | `{}` | Returns `{"ok":true}` and exits. |
-
-Rounds are zero-based, matching `round_info[].index` in the `load` response.
-For `simulate`, omit `round` or `player` to include all matching active
-players.
-
-### Frame views
-
-`inspect` and `stream` frame objects contain:
-
-- `frame`: frame number
-- `view.board`: board rows, with row 0 at the bottom
-- `view.falling`: falling piece type, position, rotation, lock state, and
-  absolute cell coordinates
-- `view.queue`, `view.hold`, `view.has_hold`, `view.hold_locked`
-- `view.incoming`: incoming garbage entries
-- `view.stats`, `view.dead`, `view.death_reason`
-- `attacks`: attack events occurring at that frame
+In short: each request is one JSON object per stdin line
+(`{"command":"load","data":{"path":"replay.ttrm"}}`), each response is one
+JSON object per stdout line, and requests are handled sequentially.
+`stream` is the exception to the usual one-request/one-response pattern:
+it emits one `frame` response per frame, followed by a final `stream`
+response. Handler errors return an `error` response and do not stop the
+server.
 
 ## Repository layout
 
@@ -109,6 +77,7 @@ players.
 - `internal/replay` — JSON `.ttrm` and `.ttr` replay parsing and validation.
 - `internal/sim` — connects recorded replay events to the engine and produces
   conformance results.
+- `docs` — overview and JSONL communication documentation.
 
 ## Development
 
