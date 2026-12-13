@@ -18,6 +18,16 @@ type response struct {
 	Data    any    `json:"data"`
 }
 
+const protocolVersion = 1
+
+type helloRequest struct {
+	Version *int `json:"version"`
+}
+
+type helloResult struct {
+	Version int `json:"version"`
+}
+
 func decodeData[T any](raw json.RawMessage) (T, error) {
 	var v T
 	if len(raw) == 0 || string(raw) == "null" {

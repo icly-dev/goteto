@@ -59,6 +59,7 @@ Replace the replay path and player name with values from your own replay:
 ```sh
 REPLAY=/path/to/replay.ttrm
 printf '%s\n' \
+  '{"command":"hello","data":{"version":1}}' \
   "{\"command\":\"load\",\"data\":{\"path\":\"$REPLAY\"}}" \
   '{"command":"simulate","data":{"id":"r1","round":0,"player":"player-name"}}' \
   '{"command":"summary","data":{"id":"r1","player":"player-name"}}' \
@@ -78,7 +79,10 @@ Loaded files remain in memory until `unload` or EOF on stdin.
 
 In short: each request is one JSON object per stdin line
 (`{"command":"load","data":{"path":"replay.ttrm"}}`), each response is one
-JSON object per stdout line, and requests are handled sequentially.
+JSON object per stdout line, and requests are handled sequentially. The
+first request of a session must be `hello` negotiating protocol version
+`1` (`{"command":"hello","data":{"version":1}}`); any other command sent
+before a successful `hello` returns an `error` and is not executed.
 `stream` is the exception to the usual one-request/one-response pattern:
 it emits one `frame` response per frame, followed by a final `stream`
 response. Handler errors return an `error` response and do not stop the

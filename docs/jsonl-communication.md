@@ -58,6 +58,8 @@ Request-side rules:
 - `data` may be omitted or `null`; it is then treated as an empty object
   (all fields zero-valued), which is an error for commands that require
   fields, such as `load` without a `path`.
+- `hello` must be the first command of a session and negotiates the
+  protocol version; see [Protocol version](#protocol-version).
 - `ping` and `list` ignore `data` entirely.
 - Unknown fields, in the envelope or inside `data`, are ignored rather
   than rejected. Clients should therefore not rely on a typo'd field name
@@ -69,6 +71,7 @@ exceptions are `ping`, which answers `pong`, and `stream`, which answers
 
 | Request | Response(s) |
 | --- | --- |
+| `hello` | `hello` |
 | `ping` | `pong` |
 | `load` | `load` |
 | `list` | `list` |
@@ -92,8 +95,39 @@ points:
   views: `queue` and `incoming` are `null` when empty. Clients decoding
   into typed slices should accept both.
 
+## Protocol version
+
+The protocol version is the integer `1`, the only version this server
+speaks. It is negotiated once per session by a `hello` handshake; the
+`{command, data}` envelope is unchanged and carries no per-message version
+field.
+
+```json
+{"command":"hello","data":{"version":1}}
+{"command":"hello","data":{"version":1}}
+```
+
+- A session starts unnegotiated. Until a `hello` succeeds, every other
+  command — including `ping` and unknown commands — returns an `error`
+  response, is not executed, and does not end the session.
+- `hello` requires `data.version` to be present and equal to `1`. An
+  omitted or `null` `data`, an omitted `version`, `0`, a negative number, a
+  version greater than `1`, or a non-integer `version` is an `error`
+  response, and the session remains unnegotiated, so the client may retry
+  with a supported version.
+- A successful `hello` answers `hello` with `{"version": 1}` and unlocks
+  all other commands. Repeating `hello` with `1` succeeds again; repeating
+  it with an unsupported version is an `error` but does not tear down the
+  already-negotiated session.
+- This `version` is the protocol version. It is distinct from the
+  `version` field of a `load` response, which is the replay format version.
+- Blank and undecodable lines are handled as before (see
+  [Errors](#errors)); they do not negotiate the protocol.
+
 ## Session lifecycle and state
 
+- A session starts unnegotiated: the first command must be a successful
+  `hello` (see [Protocol version](#protocol-version)).
 - Loaded replays are held in memory only, keyed by the ID returned from
   `load`. IDs are `r1`, `r2`, …, assigned in order of **successful** loads
   (a failed `load` consumes no ID), and never reused within a process even
@@ -141,6 +175,7 @@ response. See [`simulate`](#simulate).
 
 | Command | Purpose |
 | --- | --- |
+| `hello` | Negotiate the protocol version (integer `1`). Must be the first command. |
 | `ping` | Liveness check. Always answers `pong` with empty data. |
 | `load` | Parse a replay file, keep it in memory, return its ID and metadata. |
 | `list` | List currently loaded files. |
@@ -156,7 +191,27 @@ in each section: `simulate` and `summary` accept filters (and, for
 `summary` only, a player ID), while `inspect`/`stream` select exactly one
 player by username.
 
+### `hello`
+
+Negotiates the protocol version. Must be the first command of a session;
+see [Protocol version](#protocol-version) for the full rules.
+
+Request data:
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `version` | int | yes | Protocol version. Must be `1`; any other value, or an omitted `version`, is an `error` response. |
+
+Response `data` is `{"version": 1}`.
+
+```json
+{"command":"hello","data":{"version":1}}
+{"command":"hello","data":{"version":1}}
+```
+
 ### `ping`
+
+Requires a prior successful `hello`.
 
 Request data: none (ignored).
 
@@ -419,6 +474,8 @@ except that all of them may also be piped up front; `frame` views are
 elided as `{ "...": "..." }`):
 
 ```json
+{"command":"hello","data":{"version":1}}
+{"command":"hello","data":{"version":1}}
 {"command":"ping","data":{}}
 {"command":"pong","data":{}}
 {"command":"load","data":{"path":"/replays/test.ttr"}}
@@ -436,6 +493,8 @@ elided as `{ "...": "..." }`):
 {"command":"unload","data":{"id":"r1","unloaded":true}}
 ```
 
+The session opens with the `hello` handshake negotiating protocol version
+`1`; any command sent before it would have returned an `error` instead.
 Note the `stream` request has no `to`, so it runs through the last frame
 (5), and the unknown `bogus` command yields an `error` response while the
 session continues.

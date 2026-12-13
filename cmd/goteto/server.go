@@ -15,9 +15,10 @@ import (
 )
 
 type server struct {
-	out    *json.Encoder
-	files  map[string]*loadedFile
-	nextID int
+	out        *json.Encoder
+	files      map[string]*loadedFile
+	nextID     int
+	negotiated bool
 }
 
 type loadedFile struct {
@@ -61,6 +62,12 @@ func runServer(in io.Reader, out io.Writer) error {
 }
 
 func (s *server) handle(req request) error {
+	if req.Command == "hello" {
+		return s.hello(req)
+	}
+	if !s.negotiated {
+		return errors.New("protocol: hello required before other commands")
+	}
 	switch req.Command {
 	case "ping":
 		return s.respond("pong", map[string]any{})
@@ -92,6 +99,21 @@ func (s *server) fail(req request, err error) error {
 		"request": req.Command,
 		"message": err.Error(),
 	})
+}
+
+func (s *server) hello(req request) error {
+	data, err := decodeData[helloRequest](req.Data)
+	if err != nil {
+		return fmt.Errorf("hello data: %w", err)
+	}
+	if data.Version == nil {
+		return errors.New("hello: version is required")
+	}
+	if *data.Version != protocolVersion {
+		return fmt.Errorf("hello: unsupported protocol version %d", *data.Version)
+	}
+	s.negotiated = true
+	return s.respond("hello", helloResult{Version: protocolVersion})
 }
 
 func (s *server) load(req request) error {

@@ -92,6 +92,7 @@ stdin EOF.
 go build -o /tmp/goteto ./cmd/goteto
 REPLAY="$HOME/Downloads/Replays/replay4.ttrm"
 printf '%s\n' \
+  '{"command":"hello","data":{"version":1}}' \
   "{\"command\":\"load\",\"data\":{\"path\":\"$REPLAY\"}}" \
   '{"command":"simulate","data":{"id":"r1","round":12,"player":"icly"}}' \
   '{"command":"summary","data":{"id":"r1","player":"icly"}}' \

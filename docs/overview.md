@@ -66,6 +66,8 @@ One goteto process is one stateful, sequential session:
 
 ```text
 client                                   goteto
+  |  {"command":"hello","data":{"version":1}}
+  | ------------------------------------>  negotiate protocol version (1)
   |  {"command":"load","data":{"path":"…"}}
   | ------------------------------------>  parse replay, keep in memory, assign id (r1, r2, …)
   |  {"command":"simulate","data":{"id":"r1",…}}
@@ -91,8 +93,10 @@ is worth keeping them apart:
 - `inspect` and `stream` return the **simulated** state at individual
   frames, for tooling that renders, steps through, or diffs a game.
 
-Requests are handled one at a time, in the order they arrive, and responses
-are written in the same order. The one exception is `stream`, which emits
+The first command must be `hello` negotiating protocol version `1`; any
+other command sent before a successful `hello` returns an `error` and is
+not executed. Requests are handled one at a time, in the order they
+arrive, and responses are written in the same order. The one exception is `stream`, which emits
 one `frame` response per frame followed by a final `stream` response.
 Loaded replays stay in memory under their assigned IDs (`r1`, `r2`, …)
 until `unload` or EOF. Full rules are in
@@ -137,6 +141,7 @@ stderr and exits with status 2. A minimal piped session:
 
 ```sh
 printf '%s\n' \
+  '{"command":"hello","data":{"version":1}}' \
   '{"command":"load","data":{"path":"/path/to/replay.ttrm"}}' \
   '{"command":"simulate","data":{"id":"r1","round":0,"player":"player-name"}}' | ./goteto
 ```

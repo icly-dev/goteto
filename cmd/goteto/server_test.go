@@ -65,6 +65,7 @@ func TestServerLoadInspectStreamSimulate(t *testing.T) {
 	path := testReplay(t)
 	quoted := strconv.Quote(path)
 	responses := runTestServer(t,
+		`{"command":"hello","data":{"version":1}}`,
 		`{"command":"load","data":{"path":`+quoted+`}}`,
 		`{"command":"inspect","data":{"id":"r1","round":0,"player":"alice","frame":0,"to":1}}`,
 		`{"command":"stream","data":{"id":"r1","round":0,"player":"alice","frame":0,"to":1}}`,
@@ -75,7 +76,7 @@ func TestServerLoadInspectStreamSimulate(t *testing.T) {
 		`{"command":"ping","data":{}}`,
 	)
 
-	want := []string{"load", "inspect", "frame", "frame", "stream", "simulate", "summary", "list", "unload", "pong"}
+	want := []string{"hello", "load", "inspect", "frame", "frame", "stream", "simulate", "summary", "list", "unload", "pong"}
 	if len(responses) != len(want) {
 		t.Fatalf("responses = %d, want %d: %+v", len(responses), len(want), responses)
 	}
@@ -86,7 +87,7 @@ func TestServerLoadInspectStreamSimulate(t *testing.T) {
 	}
 
 	var load loadResult
-	if err := json.Unmarshal(responses[0].Data, &load); err != nil {
+	if err := json.Unmarshal(responses[1].Data, &load); err != nil {
 		t.Fatal(err)
 	}
 	if load.ID != "r1" || load.Rounds != 1 || load.Players != 1 {
@@ -94,7 +95,7 @@ func TestServerLoadInspectStreamSimulate(t *testing.T) {
 	}
 
 	var inspect inspectResult
-	if err := json.Unmarshal(responses[1].Data, &inspect); err != nil {
+	if err := json.Unmarshal(responses[2].Data, &inspect); err != nil {
 		t.Fatal(err)
 	}
 	if inspect.Player != "alice" || len(inspect.Frames) != 2 {
@@ -105,7 +106,7 @@ func TestServerLoadInspectStreamSimulate(t *testing.T) {
 	}
 
 	var streamEnd streamResult
-	if err := json.Unmarshal(responses[4].Data, &streamEnd); err != nil {
+	if err := json.Unmarshal(responses[5].Data, &streamEnd); err != nil {
 		t.Fatal(err)
 	}
 	if !streamEnd.Done || streamEnd.From != 0 || streamEnd.To != 1 {
@@ -113,7 +114,7 @@ func TestServerLoadInspectStreamSimulate(t *testing.T) {
 	}
 
 	var simulation simulateResponse
-	if err := json.Unmarshal(responses[5].Data, &simulation); err != nil {
+	if err := json.Unmarshal(responses[6].Data, &simulation); err != nil {
 		t.Fatal(err)
 	}
 	if len(simulation.Results) != 1 || simulation.Summary.Players != 1 || simulation.Summary.Errors != 0 {
@@ -121,7 +122,7 @@ func TestServerLoadInspectStreamSimulate(t *testing.T) {
 	}
 
 	var summary summaryResponse
-	if err := json.Unmarshal(responses[6].Data, &summary); err != nil {
+	if err := json.Unmarshal(responses[7].Data, &summary); err != nil {
 		t.Fatal(err)
 	}
 	if len(summary.Players) != 1 || summary.Players[0].Username != "alice" {
@@ -132,7 +133,7 @@ func TestServerLoadInspectStreamSimulate(t *testing.T) {
 	}
 
 	var list listResult
-	if err := json.Unmarshal(responses[7].Data, &list); err != nil {
+	if err := json.Unmarshal(responses[8].Data, &list); err != nil {
 		t.Fatal(err)
 	}
 	if len(list.Files) != 1 || list.Files[0].ID != "r1" {
@@ -160,33 +161,34 @@ func TestServerLoadsMultipleFiles(t *testing.T) {
 	path := testReplay(t)
 	quoted := strconv.Quote(path)
 	responses := runTestServer(t,
+		`{"command":"hello","data":{"version":1}}`,
 		`{"command":"load","data":{"path":`+quoted+`}}`,
 		`{"command":"load","data":{"path":`+quoted+`}}`,
 		`{"command":"list","data":{}}`,
 		`{"command":"unload","data":{"id":"r1"}}`,
 		`{"command":"list","data":{}}`,
 	)
-	if len(responses) != 5 {
-		t.Fatalf("responses = %d, want 5", len(responses))
+	if len(responses) != 6 {
+		t.Fatalf("responses = %d, want 6", len(responses))
 	}
 	var first, second loadResult
-	if err := json.Unmarshal(responses[0].Data, &first); err != nil {
+	if err := json.Unmarshal(responses[1].Data, &first); err != nil {
 		t.Fatal(err)
 	}
-	if err := json.Unmarshal(responses[1].Data, &second); err != nil {
+	if err := json.Unmarshal(responses[2].Data, &second); err != nil {
 		t.Fatal(err)
 	}
 	if first.ID != "r1" || second.ID != "r2" {
 		t.Fatalf("ids = %q, %q", first.ID, second.ID)
 	}
 	var list listResult
-	if err := json.Unmarshal(responses[2].Data, &list); err != nil {
+	if err := json.Unmarshal(responses[3].Data, &list); err != nil {
 		t.Fatal(err)
 	}
 	if len(list.Files) != 2 {
 		t.Fatalf("list = %+v", list)
 	}
-	if err := json.Unmarshal(responses[4].Data, &list); err != nil {
+	if err := json.Unmarshal(responses[5].Data, &list); err != nil {
 		t.Fatal(err)
 	}
 	if len(list.Files) != 1 || list.Files[0].ID != "r2" {
@@ -196,12 +198,13 @@ func TestServerLoadsMultipleFiles(t *testing.T) {
 
 func TestServerErrorsDoNotStop(t *testing.T) {
 	responses := runTestServer(t,
+		`{"command":"hello","data":{"version":1}}`,
 		`not json`,
 		`{"command":"inspect","data":{"id":"missing"}}`,
 		`{"command":"wat","data":{}}`,
 		`{"command":"ping","data":{}}`,
 	)
-	want := []string{"error", "error", "error", "pong"}
+	want := []string{"hello", "error", "error", "error", "pong"}
 	if len(responses) != len(want) {
 		t.Fatalf("responses = %d, want %d", len(responses), len(want))
 	}
@@ -215,6 +218,7 @@ func TestServerErrorsDoNotStop(t *testing.T) {
 func TestServerStreamDefaultsToLastFrame(t *testing.T) {
 	path := testReplay(t)
 	responses := runTestServer(t,
+		`{"command":"hello","data":{"version":1}}`,
 		`{"command":"load","data":{"path":`+strconv.Quote(path)+`}}`,
 		`{"command":"stream","data":{"id":"r1","round":0,"player":"alice","frame":3}}`,
 	)
@@ -225,7 +229,62 @@ func TestServerStreamDefaultsToLastFrame(t *testing.T) {
 	if streamEnd.To != 5 {
 		t.Fatalf("stream to = %d, want 5", streamEnd.To)
 	}
-	if got := len(responses) - 2; got != 3 {
+	if got := len(responses) - 3; got != 3 {
 		t.Fatalf("frame responses = %d, want 3", got)
+	}
+}
+
+func TestServerProtocolHandshake(t *testing.T) {
+	path := testReplay(t)
+	quoted := strconv.Quote(path)
+	responses := runTestServer(t,
+		`{"command":"ping","data":{}}`,
+		`{"command":"load","data":{"path":`+quoted+`}}`,
+		`{"command":"hello","data":{}}`,
+		`{"command":"hello","data":{"version":2}}`,
+		`{"command":"hello","data":{"version":0}}`,
+		`{"command":"hello","data":{"version":"1"}}`,
+		`{"command":"ping","data":{}}`,
+		`{"command":"hello","data":{"version":1}}`,
+		`{"command":"hello","data":{"version":1}}`,
+		`{"command":"hello","data":{"version":2}}`,
+		`{"command":"ping","data":{}}`,
+		`{"command":"load","data":{"path":`+quoted+`}}`,
+	)
+	want := []string{"error", "error", "error", "error", "error", "error", "error", "hello", "hello", "error", "pong", "load"}
+	if len(responses) != len(want) {
+		t.Fatalf("responses = %d, want %d: %+v", len(responses), len(want), responses)
+	}
+	for i, command := range want {
+		if responses[i].Command != command {
+			t.Fatalf("response %d = %q, want %q", i, responses[i].Command, command)
+		}
+	}
+	type wireError struct {
+		Request string `json:"request"`
+		Message string `json:"message"`
+	}
+	var loadErr wireError
+	if err := json.Unmarshal(responses[1].Data, &loadErr); err != nil {
+		t.Fatal(err)
+	}
+	if loadErr.Request != "load" {
+		t.Fatalf("pre-hello load error request = %q, want load", loadErr.Request)
+	}
+	var hello struct {
+		Version int `json:"version"`
+	}
+	if err := json.Unmarshal(responses[7].Data, &hello); err != nil {
+		t.Fatal(err)
+	}
+	if hello.Version != 1 {
+		t.Fatalf("hello version = %d, want 1", hello.Version)
+	}
+	var load loadResult
+	if err := json.Unmarshal(responses[11].Data, &load); err != nil {
+		t.Fatal(err)
+	}
+	if load.ID != "r1" {
+		t.Fatalf("load id = %q, want r1: the pre-hello load must not have run", load.ID)
 	}
 }
