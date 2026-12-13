@@ -21,6 +21,16 @@ type File struct {
 	Replay   Data   `json:"replay"`
 	Version  int    `json:"version"`
 	Source   string `json:"-"`
+	// RawHeader holds the top-level objects other than users and replay for
+	// multilog documents, so Dump can splice them back verbatim.
+	RawHeader map[string]json.RawMessage `json:"-"`
+	// RawUsers and RawLeaderboard hold the verbatim user and leaderboard
+	// objects of a multilog document.
+	RawUsers       []json.RawMessage `json:"-"`
+	RawLeaderboard []json.RawMessage `json:"-"`
+	// RawRounds[i][j] is the verbatim player object behind Replay.Rounds[i][j];
+	// nil for single-game documents, which have no multilog player wrapper.
+	RawRounds [][]json.RawMessage `json:"-"`
 }
 
 type User struct {
@@ -216,6 +226,34 @@ func parse(b []byte) (*File, error) {
 		if err := json.Unmarshal(b, &f); err != nil {
 			return nil, err
 		}
+		var raw struct {
+			Users  []json.RawMessage `json:"users"`
+			Replay struct {
+				Leaderboard []json.RawMessage   `json:"leaderboard"`
+				Rounds      [][]json.RawMessage `json:"rounds"`
+			} `json:"replay"`
+		}
+		if err := json.Unmarshal(b, &raw); err != nil {
+			return nil, err
+		}
+		var header map[string]json.RawMessage
+		if err := json.Unmarshal(b, &header); err != nil {
+			return nil, err
+		}
+		delete(header, "users")
+		delete(header, "replay")
+		if len(raw.Replay.Rounds) != len(f.Replay.Rounds) {
+			return nil, fmt.Errorf("rounds: raw has %d, typed has %d", len(raw.Replay.Rounds), len(f.Replay.Rounds))
+		}
+		for i, round := range raw.Replay.Rounds {
+			if len(round) != len(f.Replay.Rounds[i]) {
+				return nil, fmt.Errorf("round %d: raw has %d players, typed has %d", i, len(round), len(f.Replay.Rounds[i]))
+			}
+		}
+		f.RawHeader = header
+		f.RawUsers = raw.Users
+		f.RawLeaderboard = raw.Replay.Leaderboard
+		f.RawRounds = raw.Replay.Rounds
 		return &f, nil
 	}
 	return parseSingle(b)
