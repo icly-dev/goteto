@@ -150,6 +150,10 @@ The engine is the long pole. Preserve these invariants:
 - Commit subject names the scope (`engine:`, `replay:`, `sim:`, `cmd:`). The body says
   **why** and names the exact test/command or client line that verifies it.
 - Formatting/generated churn gets its own `chore:` commit.
+- Commit automatically once a change is done and the §4 gates and §7 checklist pass; do
+  not wait to be asked, and do not push or tag unless asked. One commit per
+  single-purpose change. If the gates fail or the work is incomplete, do not commit —
+  surface the failure instead.
 - Tag milestone heads once the acceptance check passes. Uncertain work stays on a
   short branch; no fix-forward on `main`.
 
@@ -164,3 +168,4 @@ The engine is the long pole. Preserve these invariants:
 - [ ] No replay data, `tetrio.js`, or caches are staged.
 - [ ] The offline-only boundary holds (section 3).
 - [ ] Docs and commit message state the evidence and the why.
+- [ ] Committed automatically as one single-purpose commit (§6); pushed only if asked.
