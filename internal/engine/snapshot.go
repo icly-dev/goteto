@@ -28,13 +28,18 @@ type Snapshot struct {
 	IGE     IGESnapshot     `json:"ige"`
 	Input   InputSnapshot   `json:"input"`
 
-	Stats         Stats    `json:"stats"`
-	LastSpin      SpinType `json:"last_spin"`
-	LastWasClear  bool     `json:"last_was_clear"`
-	LastWasAttack bool     `json:"last_was_attack"`
-	DeathReason   string   `json:"death_reason"`
-	PCB2B         int      `json:"pc_b2b"`
-	B2BAt         int      `json:"b2b_at"`
+	Stats            Stats           `json:"stats"`
+	LastSpin         SpinType        `json:"last_spin"`
+	LastWasClear     bool            `json:"last_was_clear"`
+	LastWasAttack    bool            `json:"last_was_attack"`
+	LastClearCount   int             `json:"last_clear_count"`
+	LastClearPiece   Mino            `json:"last_clear_piece"`
+	LastClearSpin    string          `json:"last_clear_spin"`
+	LastClearWasDupe bool            `json:"last_clear_was_dupe"`
+	Wounds           []WoundSnapshot `json:"wounds,omitempty"`
+	DeathReason      string          `json:"death_reason"`
+	PCB2B            int             `json:"pc_b2b"`
+	B2BAt            int             `json:"b2b_at"`
 
 	Dead      bool    `json:"dead"`
 	DeadFrame int     `json:"dead_frame"`
@@ -47,6 +52,12 @@ type PendingGarbageSnapshot struct {
 	Due    int64 `json:"due"`
 	Size   int   `json:"size"`
 	Column int   `json:"column"`
+}
+
+type WoundSnapshot struct {
+	X   int `json:"x"`
+	Y   int `json:"y"`
+	Amt int `json:"amt"`
 }
 
 type GarbageEntrySnapshot struct {
@@ -214,16 +225,20 @@ func (e *Engine) Snapshot() Snapshot {
 			RotateCCW: e.input.keys.rotateCCW,
 			Rotate180: e.input.keys.rotate180,
 		},
-		Stats:         e.stats,
-		LastSpin:      e.lastSpin,
-		LastWasClear:  e.lastWasClear,
-		LastWasAttack: e.lastWasAttack,
-		DeathReason:   e.deathReason,
-		PCB2B:         e.pcB2B,
-		B2BAt:         e.b2bAt,
-		Dead:          e.dead,
-		DeadFrame:     e.deadFrame,
-		Glock:         e.glock,
+		Stats:            e.stats,
+		LastSpin:         e.lastSpin,
+		LastWasClear:     e.lastWasClear,
+		LastWasAttack:    e.lastWasAttack,
+		LastClearCount:   e.lastClearCount,
+		LastClearPiece:   e.lastClearPiece,
+		LastClearSpin:    e.lastClearSpin,
+		LastClearWasDupe: e.lastClearWasDupe,
+		DeathReason:      e.deathReason,
+		PCB2B:            e.pcB2B,
+		B2BAt:            e.b2bAt,
+		Dead:             e.dead,
+		DeadFrame:        e.deadFrame,
+		Glock:            e.glock,
 		Entry: GarbageEntrySnapshot{
 			ARE:          e.garbageARE,
 			AREBump:      e.garbageAREBump,
@@ -241,6 +256,13 @@ func (e *Engine) Snapshot() Snapshot {
 			}
 		}
 		s.Board.Rows[y] = row
+	}
+	for _, w := range e.wounds {
+		x, y, ok := findTile(e.board, w.hole)
+		if !ok {
+			continue
+		}
+		s.Wounds = append(s.Wounds, WoundSnapshot{X: x, Y: y, Amt: w.amt})
 	}
 	if e.falling != nil {
 		f := e.falling
@@ -434,9 +456,32 @@ func Restore(s Snapshot) (*Engine, error) {
 	e.lastReceivedCount = s.Entry.LastReceived
 	e.delayedLines = restorePending(s.Entry.Delayed)
 	e.areLines = restorePending(s.Entry.AREQueue)
-	e.lastClearCount = -1
-	e.wounds = nil
+	e.lastClearCount = s.LastClearCount
+	e.lastClearPiece = s.LastClearPiece
+	e.lastClearSpin = s.LastClearSpin
+	e.lastClearWasDupe = s.LastClearWasDupe
+	for i, w := range s.Wounds {
+		if w.X < 0 || w.X >= e.board.width || w.Y < 0 || w.Y >= e.board.fullHeight() {
+			return nil, fmt.Errorf("snapshot: wound %d at %d,%d is outside the board", i, w.X, w.Y)
+		}
+		hole := e.board.state[w.Y][w.X]
+		if hole == nil {
+			return nil, fmt.Errorf("snapshot: wound %d at %d,%d has no tile", i, w.X, w.Y)
+		}
+		e.wounds = append(e.wounds, woundTimer{hole: hole, amt: w.Amt})
+	}
 	return e, nil
+}
+
+func findTile(b *board, t *tile) (int, int, bool) {
+	for y := range b.state {
+		for x, cell := range b.state[y] {
+			if cell == t {
+				return x, y, true
+			}
+		}
+	}
+	return 0, 0, false
 }
 
 func pendingSnapshots(lines []pendingGarbageLine) []PendingGarbageSnapshot {

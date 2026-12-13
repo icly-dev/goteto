@@ -101,6 +101,36 @@ func TestSnapshotRoundTripContinuesIdentically(t *testing.T) {
 	}
 }
 
+func TestSnapshotRestoresWoundAndAllSpinState(t *testing.T) {
+	e := New(Config{Seed: 1, Width: 10, Height: 20, Buffer: 20})
+	e.lastClearCount = 2
+	e.lastClearPiece = MinoT
+	e.lastClearSpin = "spin"
+	e.lastClearWasDupe = true
+	hole := e.board.pushWoundRow([]int{4})
+	if hole == nil {
+		t.Fatal("wound row has no hole tile")
+	}
+	e.wounds = append(e.wounds, woundTimer{hole: hole, amt: 7})
+
+	e2, err := Restore(e.Snapshot())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(e.Snapshot(), e2.Snapshot()) {
+		t.Fatalf("restored snapshot differs\n e1=%+v\n e2=%+v", e.Snapshot(), e2.Snapshot())
+	}
+	if !e2.board.hasTile(e2.wounds[0].hole) {
+		t.Fatal("restored wound does not point at a board tile")
+	}
+
+	e.Tick(nil)
+	e2.Tick(nil)
+	if !reflect.DeepEqual(e.Snapshot(), e2.Snapshot()) {
+		t.Fatal("wound state diverged after a tick")
+	}
+}
+
 func TestRestoreRejectsBadState(t *testing.T) {
 	s := New(testConfig()).Snapshot()
 	s.Queue.RNG.Value = 0
