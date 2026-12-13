@@ -15,6 +15,7 @@ func TestViewIsDetached(t *testing.T) {
 	v.Board[0][0] = Mino("X")
 	v.Queue[0] = Mino("Y")
 	v.Falling.X = 99
+	v.Falling.Cells[0].X = 99
 	v.Stats.Pieces = 999
 
 	after := e.View()
@@ -27,8 +28,29 @@ func TestViewIsDetached(t *testing.T) {
 	if after.Falling.X == 99 {
 		t.Fatal("falling aliases engine state")
 	}
+	if after.Falling.Cells[0].X == 99 {
+		t.Fatal("falling cells alias engine state")
+	}
 	if after.Stats.Pieces == 999 {
 		t.Fatal("stats aliases engine state")
+	}
+}
+
+func TestViewPieceCellsMatchAbsoluteCoordinates(t *testing.T) {
+	e := New(Config{Seed: 3, Width: 10, Height: 20, Buffer: 20})
+	e.Tick(nil)
+	v := e.View()
+	if v.Falling == nil {
+		t.Fatal("no falling piece")
+	}
+	want := e.falling.absolute()
+	if len(v.Falling.Cells) != len(want) {
+		t.Fatalf("cells = %d, want %d", len(v.Falling.Cells), len(want))
+	}
+	for i, c := range want {
+		if v.Falling.Cells[i] != (Cell{X: c[0], Y: c[1]}) {
+			t.Fatalf("cell %d = %+v, want %d,%d", i, v.Falling.Cells[i], c[0], c[1])
+		}
 	}
 }
 

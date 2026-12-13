@@ -21,6 +21,13 @@ type PieceView struct {
 	Rotation int     `json:"rotation"`
 	Locking  float64 `json:"locking"`
 	SafeLock int     `json:"safe_lock"`
+	// Cells are absolute board coordinates. Row 0 is the bottom, matching View.Board.
+	Cells []Cell `json:"cells"`
+}
+
+type Cell struct {
+	X int `json:"x"`
+	Y int `json:"y"`
 }
 
 type IncomingGarbage struct {
@@ -54,6 +61,7 @@ func (e *Engine) View() View {
 		v.Queue = append([]Mino(nil), e.queue.pieces...)
 	}
 	if e.falling != nil {
+		cells := e.falling.absolute()
 		v.Falling = &PieceView{
 			Mino:     e.falling.symbol,
 			X:        e.falling.x,
@@ -61,6 +69,10 @@ func (e *Engine) View() View {
 			Rotation: e.falling.rotation,
 			Locking:  e.falling.locking,
 			SafeLock: e.falling.safeLock,
+			Cells:    make([]Cell, len(cells)),
+		}
+		for i, c := range cells {
+			v.Falling.Cells[i] = Cell{X: c[0], Y: c[1]}
 		}
 	}
 	for _, g := range e.garbage.queue {
