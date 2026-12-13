@@ -37,6 +37,21 @@ go build -o goteto ./cmd/goteto
 ./goteto -h
 ```
 
+## Releases
+
+Pushing a semver tag builds binaries for Linux, macOS (`darwin`), and Windows
+on `amd64` and `arm64`, and attaches them to a GitHub Release with a
+`checksums.txt` (SHA-256):
+
+```sh
+git tag v1.2.3
+git push origin v1.2.3
+```
+
+Assets are named `goteto_<tag>_<os>_<arch>` (`.exe` on Windows), e.g.
+`goteto_v1.2.3_linux_amd64`. A tag containing `-` (e.g. `v1.2.3-beta.1`) is
+published as a prerelease.
+
 ## Example session
 
 Replace the replay path and player name with values from your own replay:
