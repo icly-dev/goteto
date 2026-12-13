@@ -15,6 +15,8 @@ type Runner struct {
 	eng    *engine.Engine
 	inputs map[int][]engine.Input
 	last   int
+	player string
+	round  int
 
 	processed int
 
@@ -43,6 +45,8 @@ func NewRunner(f *replay.File, round int, player string) (*Runner, error) {
 		eng:           sim.eng,
 		inputs:        sim.inputs,
 		last:          sim.last,
+		player:        p.Username,
+		round:         round,
 		processed:     -1,
 		checkpoints:   map[int]engine.Snapshot{-1: sim.eng.Snapshot()},
 		eventsByFrame: make(map[int][]engine.AttackEvent),
@@ -92,6 +96,12 @@ func activeGameIDs(players []replay.Player) []int64 {
 
 // LastFrame is the final replay frame, inclusive.
 func (r *Runner) LastFrame() int { return r.last }
+
+// Player is the selected player's username.
+func (r *Runner) Player() string { return r.player }
+
+// Round is the selected round index.
+func (r *Runner) Round() int { return r.round }
 
 // Frame is the replay frame whose inputs produced the current state, or -1
 // before the first step.

@@ -1,33 +1,33 @@
 package engine
 
 type View struct {
-	Frame       int
-	Board       [][]Mino
-	Falling     *PieceView
-	Queue       []Mino
-	Hold        Mino
-	HasHold     bool
-	HoldLocked  bool
-	Incoming    []IncomingGarbage
-	Stats       Stats
-	Dead        bool
-	DeathReason string
+	Frame       int               `json:"frame"`
+	Board       [][]Mino          `json:"board"`
+	Falling     *PieceView        `json:"falling,omitempty"`
+	Queue       []Mino            `json:"queue"`
+	Hold        Mino              `json:"hold"`
+	HasHold     bool              `json:"has_hold"`
+	HoldLocked  bool              `json:"hold_locked"`
+	Incoming    []IncomingGarbage `json:"incoming"`
+	Stats       Stats             `json:"stats"`
+	Dead        bool              `json:"dead"`
+	DeathReason string            `json:"death_reason"`
 }
 
 type PieceView struct {
-	Mino     Mino
-	X        int
-	Y        float64
-	Rotation int
-	Locking  float64
-	SafeLock int
+	Mino     Mino    `json:"mino"`
+	X        int     `json:"x"`
+	Y        float64 `json:"y"`
+	Rotation int     `json:"rotation"`
+	Locking  float64 `json:"locking"`
+	SafeLock int     `json:"safe_lock"`
 }
 
 type IncomingGarbage struct {
-	Amount int
-	Size   int
-	GameID int64
-	At     int64
+	Amount int   `json:"amount"`
+	Size   int   `json:"size"`
+	GameID int64 `json:"game_id"`
+	At     int64 `json:"at"`
 }
 
 func (e *Engine) View() View {

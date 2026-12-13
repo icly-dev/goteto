@@ -146,54 +146,54 @@ type Config struct {
 }
 
 type Stats struct {
-	Combo            int
-	B2B              int
-	Pieces           int
-	Lines            int
-	GarbageSent      int
-	GarbageAttack    int
-	GarbageReceive   int
-	GarbageCleared   int
-	Inputs           int
-	Holds            int
-	Score            int
-	Level            int
-	LevelLines       int
-	LevelLinesNeeded int
-	TopCombo         int
-	ComboPower       int
-	TopBtb           int
-	BtbPower         int
-	TSpins           int
-	Kills            int
-	Clears           Clears
-	Finesse          Finesse
+	Combo            int     `json:"combo"`
+	B2B              int     `json:"b2b"`
+	Pieces           int     `json:"pieces"`
+	Lines            int     `json:"lines"`
+	GarbageSent      int     `json:"garbage_sent"`
+	GarbageAttack    int     `json:"garbage_attack"`
+	GarbageReceive   int     `json:"garbage_receive"`
+	GarbageCleared   int     `json:"garbage_cleared"`
+	Inputs           int     `json:"inputs"`
+	Holds            int     `json:"holds"`
+	Score            int     `json:"score"`
+	Level            int     `json:"level"`
+	LevelLines       int     `json:"level_lines"`
+	LevelLinesNeeded int     `json:"level_lines_needed"`
+	TopCombo         int     `json:"top_combo"`
+	ComboPower       int     `json:"combo_power"`
+	TopBtb           int     `json:"top_btb"`
+	BtbPower         int     `json:"btb_power"`
+	TSpins           int     `json:"tspins"`
+	Kills            int     `json:"kills"`
+	Clears           Clears  `json:"clears"`
+	Finesse          Finesse `json:"finesse"`
 }
 
 type Clears struct {
-	Singles          int
-	Doubles          int
-	Triples          int
-	Quads            int
-	Pentas           int
-	RealTSpins       int
-	Minitspins       int
-	MinitspinSingles int
-	TSpinSingles     int
-	MinitspinDoubles int
-	TSpinDoubles     int
-	MinitspinTriples int
-	TSpinTriples     int
-	MinitspinQuads   int
-	TSpinQuads       int
-	TSpinPentas      int
-	AllClear         int
+	Singles          int `json:"singles"`
+	Doubles          int `json:"doubles"`
+	Triples          int `json:"triples"`
+	Quads            int `json:"quads"`
+	Pentas           int `json:"pentas"`
+	RealTSpins       int `json:"real_tspins"`
+	Minitspins       int `json:"minitspins"`
+	MinitspinSingles int `json:"minitspin_singles"`
+	TSpinSingles     int `json:"tspin_singles"`
+	MinitspinDoubles int `json:"minitspin_doubles"`
+	TSpinDoubles     int `json:"tspin_doubles"`
+	MinitspinTriples int `json:"minitspin_triples"`
+	TSpinTriples     int `json:"tspin_triples"`
+	MinitspinQuads   int `json:"minitspin_quads"`
+	TSpinQuads       int `json:"tspin_quads"`
+	TSpinPentas      int `json:"tspin_pentas"`
+	AllClear         int `json:"all_clear"`
 }
 
 type Finesse struct {
-	Combo         int
-	Faults        int
-	PerfectPieces int
+	Combo         int `json:"combo"`
+	Faults        int `json:"faults"`
+	PerfectPieces int `json:"perfect_pieces"`
 }
 
 type Input struct {

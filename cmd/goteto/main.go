@@ -15,6 +15,8 @@ func main() {
 		os.Exit(runReplay(os.Args[2:]))
 	case "simulate":
 		os.Exit(runSimulate(os.Args[2:]))
+	case "inspect":
+		os.Exit(runInspect(os.Args[2:]))
 	case "-h", "--help", "help":
 		usage()
 	default:
@@ -30,8 +32,10 @@ func usage() {
 usage:
   goteto replay -dir DIR [-v] [-json]
   goteto simulate (-dir DIR | -file FILE) [-v]
+  goteto inspect -file FILE [-round N] [-player NAME] [-frame N] [-to N]
 
 replay reads .ttrm files and validates their event streams.
 simulate runs replays through the local engine and reports early topouts.
+inspect returns per-frame engine state and attack packets as JSON.
 `)
 }
