@@ -13,9 +13,15 @@ func syntheticReplay(frames int) *replay.File {
 		Active:   true,
 		Username: "player",
 		Replay: replay.Game{
-			Frames:  frames,
-			Options: replay.Options{Seed: 7},
-			Events:  syntheticEvents(frames),
+			Frames: frames,
+			Options: replay.Options{
+				Seed: 7,
+				Raw: map[string]json.RawMessage{
+					"are":           json.RawMessage(`2`),
+					"lineclear_are": json.RawMessage(`2`),
+				},
+			},
+			Events: syntheticEvents(frames),
 		},
 	}
 	return &replay.File{
@@ -30,6 +36,9 @@ func syntheticEvents(frames int) []replay.Event {
 		events = append(events, keyEvent(frame, "keydown", "moveLeft"))
 		if frame+2 <= frames {
 			events = append(events, keyEvent(frame+2, "keyup", "moveLeft"))
+		}
+		if frame%20 == 5 {
+			events = append(events, keyEvent(frame, "keydown", "hardDrop"))
 		}
 	}
 	return events
