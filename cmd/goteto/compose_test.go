@@ -319,7 +319,7 @@ func TestServerHelloListsCommands(t *testing.T) {
 	for _, c := range hello.Commands {
 		seen[c] = true
 	}
-	for _, want := range []string{"hello", "load", "simulate", "create_replay", "merge_round", "swap_players", "edit_leaderboard", "dump_replay"} {
+	for _, want := range []string{"hello", "load", "describe", "simulate", "create_replay", "merge_round", "swap_players", "edit_leaderboard", "dump_replay"} {
 		if !seen[want] {
 			t.Fatalf("hello commands %v missing %q", hello.Commands, want)
 		}
@@ -377,6 +377,55 @@ func TestServerComposeRequiredFields(t *testing.T) {
 	}
 	if len(doc.Replay.Rounds) != 2 {
 		t.Fatalf("dump rounds after failed edits = %d, want 2 (buffer unchanged)", len(doc.Replay.Rounds))
+	}
+}
+
+func TestServerDescribeRoundWinner(t *testing.T) {
+	pa, _ := composeFixtures(t)
+	responses := runTestServer(t,
+		`{"command":"hello","data":{"version":1}}`,
+		`{"command":"load","data":{"path":`+strconv.Quote(pa)+`}}`,
+		`{"command":"describe","data":{"id":"r1"}}`,
+		`{"command":"create_replay","data":{"id":"custom_1"}}`,
+		`{"command":"merge_round","data":{"id":"custom_1","source_id":"r1","round":1}}`,
+		`{"command":"describe","data":{"id":"custom_1"}}`,
+		`{"command":"describe","data":{"id":"missing"}}`,
+	)
+	want := []string{"hello", "load", "describe", "create_replay", "merge_round", "describe", "error"}
+	if len(responses) != len(want) {
+		t.Fatalf("responses = %d, want %d", len(responses), len(want))
+	}
+	for i, command := range want {
+		if responses[i].Command != command {
+			t.Fatalf("response %d = %q, want %q (%s)", i, responses[i].Command, command, responses[i].Data)
+		}
+	}
+	var described loadResult
+	if err := json.Unmarshal(responses[2].Data, &described); err != nil {
+		t.Fatal(err)
+	}
+	if len(described.RoundInfo) != 2 {
+		t.Fatalf("describe round_info = %+v", described.RoundInfo)
+	}
+	if got := described.RoundInfo[0].Players[0]; !got.Winner || got.Reason != "winner" || got.Username != "alice" {
+		t.Fatalf("round0 player0 = %+v, want alice winner", got)
+	}
+	if got := described.RoundInfo[0].Players[1]; got.Winner || got.Username != "bob" {
+		t.Fatalf("round0 player1 = %+v, want bob non-winner", got)
+	}
+	var composed loadResult
+	if err := json.Unmarshal(responses[5].Data, &composed); err != nil {
+		t.Fatal(err)
+	}
+	if len(composed.RoundInfo) != 1 || len(composed.RoundInfo[0].Players) != 2 {
+		t.Fatalf("composed describe = %+v", composed.RoundInfo)
+	}
+	players := composed.RoundInfo[0].Players
+	if players[0].Username != "bob" || !players[0].Winner || players[0].Reason != "winner" {
+		t.Fatalf("composed round0 player0 = %+v, want bob winner", players[0])
+	}
+	if players[1].Username != "alice" || players[1].Winner {
+		t.Fatalf("composed round0 player1 = %+v, want alice non-winner", players[1])
 	}
 }
 

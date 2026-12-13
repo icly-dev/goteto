@@ -77,6 +77,8 @@ func (s *server) handle(req request) error {
 		return s.load(req)
 	case "list":
 		return s.list()
+	case "describe":
+		return s.describe(req)
 	case "unload":
 		return s.unload(req)
 	case "inspect":
@@ -137,7 +139,7 @@ func (s *server) hello(req request) error {
 }
 
 var commandNames = []string{
-	"hello", "ping", "load", "list", "unload", "inspect", "stream", "simulate", "summary",
+	"hello", "ping", "load", "list", "describe", "unload", "inspect", "stream", "simulate", "summary",
 	"create_replay", "merge_round", "remove_round", "replace_round", "move_round", "swap_players",
 	"show_leaderboard", "edit_leaderboard", "dump_replay",
 }
@@ -220,6 +222,18 @@ func (s *server) list() error {
 	return s.respond("list", listResult{Files: files})
 }
 
+func (s *server) describe(req request) error {
+	data, err := decodeData[describeRequest](req.Data)
+	if err != nil {
+		return fmt.Errorf("describe data: %w", err)
+	}
+	lf, err := s.file(strings.TrimSpace(data.ID))
+	if err != nil {
+		return fmt.Errorf("describe: %w", err)
+	}
+	return s.respond("describe", loadInfo(lf))
+}
+
 func (s *server) unload(req request) error {
 	data, err := decodeData[unloadRequest](req.Data)
 	if err != nil {
@@ -284,6 +298,8 @@ func loadInfo(lf *loadedFile) loadResult {
 				Active:   p.Active,
 				GameID:   p.Replay.Options.GameID,
 				Frames:   p.Replay.Frames,
+				Winner:   p.Replay.Results.GameOverReason == "winner",
+				Reason:   p.Replay.Results.GameOverReason,
 			})
 		}
 		res.Rounds++

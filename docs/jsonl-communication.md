@@ -75,6 +75,7 @@ exceptions are `ping`, which answers `pong`, and `stream`, which answers
 | `ping` | `pong` |
 | `load` | `load` |
 | `list` | `list` |
+| `describe` | `describe` |
 | `unload` | `unload` |
 | `simulate` | `simulate` |
 | `summary` | `summary` |
@@ -113,7 +114,7 @@ field.
 
 ```json
 {"command":"hello","data":{"version":1}}
-{"command":"hello","data":{"version":1,"commands":["hello","ping","load","list","unload","inspect","stream","simulate","summary","create_replay","merge_round","remove_round","replace_round","move_round","swap_players","show_leaderboard","edit_leaderboard","dump_replay"],"build":"<rev>"}}
+{"command":"hello","data":{"version":1,"commands":["hello","ping","load","list","describe","unload","inspect","stream","simulate","summary","create_replay","merge_round","remove_round","replace_round","move_round","swap_players","show_leaderboard","edit_leaderboard","dump_replay"],"build":"<rev>"}}
 ```
 
 - A session starts unnegotiated. Until a `hello` succeeds, every other
@@ -202,6 +203,7 @@ response. See [`simulate`](#simulate).
 | `ping` | Liveness check. Always answers `pong` with empty data. |
 | `load` | Parse a replay file, keep it in memory, return its ID and metadata. |
 | `list` | List currently loaded files. |
+| `describe` | Re-read one file's load-style metadata, including per-round participants and winners. |
 | `unload` | Remove a loaded file from memory. |
 | `create_replay` | Start a composed replay buffer, optionally cloned from a loaded file. |
 | `merge_round` | Append one whole round from a loaded `.ttrm` to a composed replay. |
@@ -241,7 +243,7 @@ version, possibly empty.
 
 ```json
 {"command":"hello","data":{"version":1}}
-{"command":"hello","data":{"version":1,"commands":["hello","ping","load","list","unload","inspect","stream","simulate","summary","create_replay","merge_round","remove_round","replace_round","move_round","swap_players","show_leaderboard","edit_leaderboard","dump_replay"],"build":"<rev>"}}
+{"command":"hello","data":{"version":1,"commands":["hello","ping","load","list","describe","unload","inspect","stream","simulate","summary","create_replay","merge_round","remove_round","replace_round","move_round","swap_players","show_leaderboard","edit_leaderboard","dump_replay"],"build":"<rev>"}}
 ```
 
 ### `ping`
@@ -278,13 +280,13 @@ Response `data`:
 | `final_time_ms` | number | Maximum recorded `finaltime` across players, in milliseconds. |
 | `mission_type` | string | From the first player of the first round. Omitted if empty. |
 | `problems` | string[] | Structural validation problems, each prefixed `"<username>: "`. Omitted if none. |
-| `round_info` | object[] | One entry per round: `{"index": int, "players": [{"id": string, "username": string, "active": bool, "game_id": int, "frames": int}]}`. `frames` is that player's recorded frame count (last frame). |
+| `round_info` | object[] | One entry per round: `{"index": int, "players": [{"id": string, "username": string, "active": bool, "game_id": int, "frames": int, "winner": bool, "reason": string}]}`. `frames` is that player's recorded frame count (last frame). `winner` is `true` exactly when the player's recorded `gameoverreason` is `"winner"` (the round's winner; exactly one per recorded round in 1v1). `reason` is that recorded game-over reason (e.g. `"garbagesmash"`, `"topout"`), omitted when the replay records none. Players are in recorded array order. |
 
 Example:
 
 ```json
 {"command":"load","data":{"path":"/replays/test.ttr"}}
-{"command":"load","data":{"id":"r1","path":"/replays/test.ttr","file":"test.ttr","version":1,"gamemode":"versus","ts":"2025-01-01T00:00:00Z","rounds":1,"players":1,"events":3,"final_time_ms":0,"round_info":[{"index":0,"players":[{"id":"u1","username":"alice","active":true,"game_id":0,"frames":5}]}]}}
+{"command":"load","data":{"id":"r1","path":"/replays/test.ttr","file":"test.ttr","version":1,"gamemode":"versus","ts":"2025-01-01T00:00:00Z","rounds":1,"players":1,"events":3,"final_time_ms":0,"round_info":[{"index":0,"players":[{"id":"u1","username":"alice","active":true,"game_id":0,"frames":5,"winner":false}]}]}}
 ```
 
 ### `list`
@@ -294,6 +296,20 @@ sorted by ID, where each entry is
 `{"id": string, "path": string, "file": string, "rounds": int, "players": int}`
 with the same meanings as in `load`. `files` is `[]` when nothing is
 loaded.
+
+### `describe`
+
+Request data: `{"id": string}` (required, must be a loaded or composed
+ID). Response `data` is the same shape as the `load` response, re-read
+from the file's current in-memory state — including `round_info` with
+each round's players in order and each player's recorded `winner`/
+`reason`. This is the way to check who took part in each round and who
+won it (the `winner: true` player in each round), including for a
+composed buffer after merges/swaps, without dumping it.
+
+```json
+{"command":"describe","data":{"id":"custom_1"}}
+```
 
 ### `unload`
 
@@ -645,11 +661,11 @@ elided as `{ "...": "..." }`):
 
 ```json
 {"command":"hello","data":{"version":1}}
-{"command":"hello","data":{"version":1,"commands":["hello","ping","load","list","unload","inspect","stream","simulate","summary","create_replay","merge_round","remove_round","replace_round","move_round","swap_players","show_leaderboard","edit_leaderboard","dump_replay"],"build":"<rev>"}}
+{"command":"hello","data":{"version":1,"commands":["hello","ping","load","list","describe","unload","inspect","stream","simulate","summary","create_replay","merge_round","remove_round","replace_round","move_round","swap_players","show_leaderboard","edit_leaderboard","dump_replay"],"build":"<rev>"}}
 {"command":"ping","data":{}}
 {"command":"pong","data":{}}
 {"command":"load","data":{"path":"/replays/test.ttr"}}
-{"command":"load","data":{"id":"r1","path":"/replays/test.ttr","file":"test.ttr","version":1,"gamemode":"versus","ts":"2025-01-01T00:00:00Z","rounds":1,"players":1,"events":3,"final_time_ms":0,"round_info":[{"index":0,"players":[{"id":"u1","username":"alice","active":true,"game_id":0,"frames":5}]}]}}
+{"command":"load","data":{"id":"r1","path":"/replays/test.ttr","file":"test.ttr","version":1,"gamemode":"versus","ts":"2025-01-01T00:00:00Z","rounds":1,"players":1,"events":3,"final_time_ms":0,"round_info":[{"index":0,"players":[{"id":"u1","username":"alice","active":true,"game_id":0,"frames":5,"winner":false}]}]}}
 {"command":"summary","data":{"id":"r1","player":"alice"}}
 {"command":"summary","data":{"file":"/replays/test.ttr","players":[{"id":"u1","username":"alice","rounds":[{"round":0,"frames":5,"pieces":0,"attack":0,"cleared":0,"seconds":0.08333333333333333,"apm":0,"pps":0,"vs":0}],"total":{"frames":5,"pieces":0,"attack":0,"cleared":0,"seconds":0.08333333333333333,"apm":0,"pps":0,"vs":0}}]}}
 {"command":"stream","data":{"id":"r1","round":0,"player":"alice","frame":3}}

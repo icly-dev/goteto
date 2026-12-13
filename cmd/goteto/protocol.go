@@ -72,6 +72,12 @@ type playerInfo struct {
 	Active   bool   `json:"active"`
 	GameID   int64  `json:"game_id"`
 	Frames   int    `json:"frames"`
+	Winner   bool   `json:"winner"`
+	Reason   string `json:"reason,omitempty"`
+}
+
+type describeRequest struct {
+	ID string `json:"id"`
 }
 
 type listResult struct {

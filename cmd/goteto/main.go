@@ -35,6 +35,7 @@ commands:
   {"command":"hello","data":{"version":1}}
   {"command":"load","data":{"path":"replay.ttrm"}}
   {"command":"list","data":{}}
+  {"command":"describe","data":{"id":"r1"}}
   {"command":"inspect","data":{"id":"r1","round":0,"player":"name","frame":0,"to":10}}
   {"command":"stream","data":{"id":"r1","round":0,"player":"name","frame":0,"to":10}}
   {"command":"simulate","data":{"id":"r1","round":0,"player":"name"}}
