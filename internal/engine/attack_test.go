@@ -100,6 +100,62 @@ func TestAttackAckIgnoresUnackedModes(t *testing.T) {
 	}
 }
 
+func TestAttackSinkReportsSurgeAndCancellation(t *testing.T) {
+	e := New(Config{
+		Seed: 1, Width: 10, Height: 20, Buffer: 20,
+		GarbageBlocking: "combo blocking", GarbageCap: 8,
+		HasGarbage: true, Opponents: []int64{7},
+		B2BCharging: true, B2BChargeAt: 4,
+	})
+	for _, row := range []int{18, 19, 20} {
+		for x := 0; x < 10; x++ {
+			if x == 3 {
+				continue
+			}
+			e.board.state[row][x] = &tile{mino: MinoGarbage}
+		}
+	}
+	e.garbage.receive(-100, incomingGarbage{amount: 2, size: 1})
+	e.stats.B2B = 6
+
+	var events []AttackEvent
+	e.SetAttackSink(func(ev AttackEvent) { events = append(events, ev) })
+	e.lastSpin = SpinNone
+	e.falling = newPiece(MinoI, e.board.width, e.board.height, e.kick)
+	e.falling.rotation = 1
+	e.falling.x = 1
+	e.falling.y = 21.5
+	e.lock(false)
+
+	if len(events) != 1 {
+		t.Fatalf("events = %d, want 1", len(events))
+	}
+	ev := events[0]
+	if ev.B2BBefore != 6 || ev.B2BAfter != 0 {
+		t.Fatalf("b2b %d -> %d, want 6 -> 0", ev.B2BBefore, ev.B2BAfter)
+	}
+	if ev.NormalRaw != 2 || ev.SurgeRaw != 2 || ev.Multiplier != 1 {
+		t.Fatalf("raw normal=%v surge=%d multiplier=%v, want 2, 2, 1", ev.NormalRaw, ev.SurgeRaw, ev.Multiplier)
+	}
+	if ev.Lines != 3 || ev.Piece != MinoI || ev.Spin != SpinNone {
+		t.Fatalf("clear = %s/%s/%d, want I/none/3", ev.Piece, ev.Spin, ev.Lines)
+	}
+
+	want := []AttackPacket{
+		{Kind: AttackSurge, Amount: 1, Canceled: 1, Sent: 0},
+		{Kind: AttackSurge, Amount: 1, Canceled: 1, Sent: 0},
+		{Kind: AttackNormal, Amount: 2, Canceled: 0, Sent: 2},
+	}
+	if len(ev.Packets) != len(want) {
+		t.Fatalf("packets = %+v, want %+v", ev.Packets, want)
+	}
+	for i := range want {
+		if ev.Packets[i] != want[i] {
+			t.Fatalf("packet %d = %+v, want %+v", i, ev.Packets[i], want[i])
+		}
+	}
+}
+
 func ackedInteraction(iid int, gameid int64) Input {
 	return Input{Type: "ige", IGE: IGEData{
 		Type: "interaction",

@@ -847,7 +847,7 @@ func TestGarbageBlockingNoneKeepsQueuedRows(t *testing.T) {
 	} {
 		e := New(Config{Buffer: 20, GarbageBlocking: tc.blocking, GarbageCap: 8})
 		e.garbage.receive(-100, incomingGarbage{amount: 2, size: 1})
-		events := e.fightLines([]int{2})
+		events, _ := e.fightLines([]int{2})
 		if got := e.garbage.size(); got != tc.queued {
 			t.Fatalf("blocking %q: queued %d, want %d", tc.blocking, got, tc.queued)
 		}
@@ -1378,7 +1378,7 @@ func TestOpenerBonusCancelsTheQueuedPacketAfterTheRisingRow(t *testing.T) {
 	e.stats.Pieces = 2
 	e.areLines = append(e.areLines, pendingGarbageLine{size: 1, column: 3})
 	e.garbage.queue = append(e.garbage.queue, incomingGarbage{amount: 1, size: 1, cid: 9})
-	if remain := e.fightLines([]int{1}); len(remain) != 0 {
+	if remain, _ := e.fightLines([]int{1}); len(remain) != 0 {
 		t.Fatalf("attack of 1 with the opener bonus left %v to send, want nothing", remain)
 	}
 	if len(e.areLines) != 0 {
@@ -1394,7 +1394,7 @@ func TestAttackWithoutTheOpenerBonusCancelsOneUnit(t *testing.T) {
 	e.stats.Pieces = 40
 	e.areLines = append(e.areLines, pendingGarbageLine{size: 1, column: 3})
 	e.garbage.queue = append(e.garbage.queue, incomingGarbage{amount: 1, size: 1, cid: 9})
-	if remain := e.fightLines([]int{1}); len(remain) != 0 {
+	if remain, _ := e.fightLines([]int{1}); len(remain) != 0 {
 		t.Fatalf("attack of 1 left %v to send, want nothing", remain)
 	}
 	if got := e.garbage.size(); got != 1 {

@@ -200,11 +200,12 @@ func (e *Engine) tankNow() {
 
 // cancelQueuedRows drains tanked rows before pending damage, so a clear
 // cancels them first.
-func (e *Engine) fightLines(events []int) []int {
+func (e *Engine) fightLines(events []int) ([]int, int) {
 	if e.cfg.GarbageBlocking == "none" {
-		return events
+		return events, 0
 	}
 	remain := events[:0]
+	canceled := 0
 	for _, g := range events {
 		if g <= 0 {
 			continue
@@ -214,6 +215,7 @@ func (e *Engine) fightLines(events []int) []int {
 		budget, fromAre = e.cancelQueuedRows(budget)
 		removed, _ := e.garbage.cancelUnits(int64(e.frame), budget)
 		total := fromAre + removed
+		canceled += total
 		if total > 0 {
 			award := total
 			if e.cfg.ZenithExpert || e.cfg.ZenithMod == "volatile_reversed" || e.cfg.ZenithMod == "duo_reversed" {
@@ -233,7 +235,7 @@ func (e *Engine) fightLines(events []int) []int {
 			remain = append(remain, sent)
 		}
 	}
-	return remain
+	return remain, canceled
 }
 
 func (e *Engine) cancelQueuedRows(amount int) (int, int) {
@@ -682,41 +684,50 @@ func (e *Engine) lock(hard bool) {
 	}
 
 	b2bSends := e.cfg.AllClearB2BSends || b2bInc != e.cfg.AllClearB2B || !pc
+	multiplier := e.garbageMultiplier.get()
 	garbage := damageCalc(lines, e.lastSpin, p.symbol, maxInt(btb, 0), e.stats.B2B, e.stats.Combo, 0, b2bSends, e.cfg)
 	gEvents := []int{}
 	attack := 0
 	offense := 0
-	fight := func(g int) []int {
+	packets := make([]AttackPacket, 0, 4)
+	surgeRaw := 0
+	allClearRaw := 0
+	fight := func(kind AttackKind, g int) []int {
 		if g <= 0 {
 			return nil
 		}
 		e.duoIncrement("attack", g)
 		offense += g
 		var sent []int
+		canceled := 0
 		if e.cfg.HasGarbage {
-			sent = e.fightLines([]int{g})
+			sent, canceled = e.fightLines([]int{g})
 		} else {
 			sent = []int{g}
 		}
+		sentTotal := 0
 		for _, s := range sent {
+			sentTotal += s
 			e.zenithAwardLines(s, true)
 			e.duoIncrement("send", s)
 		}
+		packets = append(packets, AttackPacket{Kind: kind, Amount: g, Canceled: canceled, Sent: sentTotal})
 		return sent
 	}
 
 	surged := 0
 	if e.cfg.B2BCharging && broke {
 		if btb > e.b2bAt {
-			surged = int(math.Floor(float64(btb-e.b2bAt+e.cfg.B2BChargeBase) * e.garbageMultiplier.get()))
+			surgeRaw = btb - e.b2bAt + e.cfg.B2BChargeBase
+			surged = int(math.Floor(float64(surgeRaw) * multiplier))
 			a := int(math.Round(float64(surged) / 3))
-			gEvents = append(gEvents, fight(a)...)
-			gEvents = append(gEvents, fight(a)...)
-			gEvents = append(gEvents, fight(surged-2*a)...)
+			gEvents = append(gEvents, fight(AttackSurge, a)...)
+			gEvents = append(gEvents, fight(AttackSurge, a)...)
+			gEvents = append(gEvents, fight(AttackSurge, surged-2*a)...)
 		}
 	}
 
-	attack = e.garbage.round(garbage * e.garbageMultiplier.get())
+	attack = e.garbage.round(garbage * multiplier)
 	attack += gSpecialBonus
 	attack = clampAttack(attack, e.cfg.GarbageAttackCap)
 	if e.cfg.ZenithMod == "doublehole_reversed" {
@@ -736,14 +747,15 @@ func (e *Engine) lock(hard bool) {
 		attack++
 	}
 	if attack > 0 {
-		gEvents = append(gEvents, fight(attack)...)
+		gEvents = append(gEvents, fight(AttackNormal, attack)...)
 	}
 	if e.stats.Combo > 2 {
 		e.stats.ComboPower = minInt(maxInt(e.stats.ComboPower, attack), 7)
 	}
 
 	if pc && e.cfg.AllClear {
-		gEvents = append(gEvents, fight(e.garbage.round(float64(e.cfg.AllClearGarbage)*e.garbageMultiplier.get()))...)
+		allClearRaw = e.cfg.AllClearGarbage
+		gEvents = append(gEvents, fight(AttackAllClear, e.garbage.round(float64(allClearRaw)*multiplier))...)
 	}
 
 	if lines > 0 {
@@ -794,6 +806,21 @@ func (e *Engine) lock(hard bool) {
 			e.spawnFromQueue(fromAre)
 		}
 	}
+	event := AttackEvent{
+		Frame:       e.eventFrame,
+		Piece:       p.symbol,
+		Lines:       cleared,
+		Spin:        e.lastSpin,
+		B2BBefore:   btb,
+		B2BAfter:    e.stats.B2B,
+		Combo:       e.stats.Combo,
+		Multiplier:  multiplier,
+		NormalRaw:   garbage,
+		Special:     gSpecialBonus,
+		SurgeRaw:    surgeRaw,
+		AllClearRaw: allClearRaw,
+		Packets:     packets,
+	}
 	e.lastSpin = SpinNone
 	e.stats.Pieces++
 	e.igeh.originX = min(max(e.lastLockX, 0), e.board.width-1)
@@ -812,6 +839,9 @@ func (e *Engine) lock(hard bool) {
 	if e.cfg.HasGarbage {
 		e.stats.GarbageSent += sent
 		e.stats.GarbageAttack += offense
+		if e.attackSink != nil && len(packets) > 0 {
+			e.attackSink(event)
+		}
 	}
 }
 

@@ -306,10 +306,12 @@ type Engine struct {
 		keys         inputKeys
 	}
 
-	dead      bool
-	deadFrame int
-	glock     float64
-	trace     io.Writer
+	dead       bool
+	deadFrame  int
+	glock      float64
+	trace      io.Writer
+	eventFrame int
+	attackSink func(AttackEvent)
 
 	stock       int
 	paused      bool
@@ -517,6 +519,7 @@ func (e *Engine) advanceSubframe(to float64) {
 }
 
 func (e *Engine) Tick(inputs []Input) {
+	e.eventFrame = e.frame
 	e.tickFrame = int64(e.frame) + 1
 	if e.dead {
 		for _, in := range inputs {
