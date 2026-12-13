@@ -91,6 +91,8 @@ go run ./cmd/goteto replay -dir "$HOME/Downloads/Replays" -v
 go run ./cmd/goteto simulate -dir "$HOME/Downloads/Replays" -v
 # single case, with per-frame trace
 go run ./cmd/goteto simulate -file "$HOME/Downloads/Replays/replay4.ttrm" -round 12 -player icly -trace /tmp/trace.json
+# frame state and attack packets as JSON
+go run ./cmd/goteto inspect -file "$HOME/Downloads/Replays/replay4.ttrm" -round 12 -player icly -frame 74 -to 74
 ```
 
 Expected for the full corpus: `early=0`, pieces/lines/garbage-sent exact. Niche files
