@@ -62,38 +62,20 @@ func runPlayer(f *replay.File, round int, p replay.Player, gameIDs []int64, trac
 			res.Error = fmt.Sprint("panic: ", r)
 		}
 	}()
-	cfg, err := ConfigFor(&p.Replay.Options, f.TS)
-	cfg.Passthrough = true
-	for _, id := range gameIDs {
-		if id != p.Replay.Options.GameID {
-			cfg.Opponents = append(cfg.Opponents, id)
-		}
-	}
+	sim, err := newPlayerSimulation(f, &p, gameIDs)
 	if err != nil {
 		res.Error = err.Error()
 		return res
 	}
-	eng := engine.New(cfg)
+	eng := sim.eng
 	if trace != nil {
 		fmt.Fprintf(trace, "# %s round %d %s\n", f.Source, round, p.Username)
 		eng.SetTrace(trace)
 	}
 
-	byFrame := make(map[int][]engine.Input)
-	for _, ev := range p.Replay.Events {
-		in, ok := EventToInput(ev)
-		if !ok {
-			continue
-		}
-		byFrame[ev.Frame] = append(byFrame[ev.Frame], in)
-	}
-	last := p.Replay.Frames
+	last := sim.last
 	for frame := 0; frame <= last; frame++ {
-		if inputs := byFrame[frame]; len(inputs) > 0 {
-			eng.Tick(inputs)
-		} else {
-			eng.Tick(nil)
-		}
+		eng.Tick(sim.inputs[frame])
 		// The recorded stats are the ledger: one frame past the death, then frozen.
 		if eng.Dead() {
 			res.Dead = true
@@ -106,6 +88,34 @@ func runPlayer(f *replay.File, round int, p replay.Player, gameIDs []int64, trac
 	res.Stats = eng.Stats()
 	res.Reason = eng.DeathReason()
 	return res
+}
+
+type playerSimulation struct {
+	eng    *engine.Engine
+	inputs map[int][]engine.Input
+	last   int
+}
+
+func newPlayerSimulation(f *replay.File, p *replay.Player, gameIDs []int64) (*playerSimulation, error) {
+	cfg, err := ConfigFor(&p.Replay.Options, f.TS)
+	if err != nil {
+		return nil, err
+	}
+	cfg.Passthrough = true
+	for _, id := range gameIDs {
+		if id != p.Replay.Options.GameID {
+			cfg.Opponents = append(cfg.Opponents, id)
+		}
+	}
+	inputs := make(map[int][]engine.Input)
+	for _, ev := range p.Replay.Events {
+		in, ok := EventToInput(ev)
+		if !ok {
+			continue
+		}
+		inputs[ev.Frame] = append(inputs[ev.Frame], in)
+	}
+	return &playerSimulation{eng: engine.New(cfg), inputs: inputs, last: p.Replay.Frames}, nil
 }
 
 func EventToInput(ev replay.Event) (engine.Input, bool) {
