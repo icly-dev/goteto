@@ -73,10 +73,9 @@ func TestServerLoadInspectStreamSimulate(t *testing.T) {
 		`{"command":"list","data":{}}`,
 		`{"command":"unload","data":{"id":"r1"}}`,
 		`{"command":"ping","data":{}}`,
-		`{"command":"shutdown","data":{}}`,
 	)
 
-	want := []string{"load", "inspect", "frame", "frame", "stream", "simulate", "summary", "list", "unload", "pong", "shutdown"}
+	want := []string{"load", "inspect", "frame", "frame", "stream", "simulate", "summary", "list", "unload", "pong"}
 	if len(responses) != len(want) {
 		t.Fatalf("responses = %d, want %d: %+v", len(responses), len(want), responses)
 	}

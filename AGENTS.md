@@ -86,7 +86,7 @@ go test -race ./internal/engine ./internal/replay ./internal/sim
 
 `goteto` is a JSONL stdio server: one request object per stdin line, one response
 object per stdout line. It keeps loaded replays in memory until `unload` or
-`shutdown`.
+stdin EOF.
 
 ```sh
 go build -o /tmp/goteto ./cmd/goteto
@@ -95,8 +95,7 @@ printf '%s\n' \
   "{\"command\":\"load\",\"data\":{\"path\":\"$REPLAY\"}}" \
   '{"command":"simulate","data":{"id":"r1","round":12,"player":"icly"}}' \
   '{"command":"summary","data":{"id":"r1","player":"icly"}}' \
-  '{"command":"inspect","data":{"id":"r1","round":12,"player":"icly","frame":926,"to":926}}' \
-  '{"command":"shutdown","data":{}}' | /tmp/goteto
+  '{"command":"inspect","data":{"id":"r1","round":12,"player":"icly","frame":926,"to":926}}' | /tmp/goteto
 ```
 
 `stream` emits one `frame` response per frame and a final `stream` response. Run a

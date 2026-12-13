@@ -40,7 +40,6 @@ commands:
   {"command":"summary","data":{"id":"r1","player":"name"}}
   {"command":"unload","data":{"id":"r1"}}
   {"command":"ping","data":{}}
-  {"command":"shutdown","data":{}}
 
 inspect returns one frames array; stream emits one "frame" response per frame
 and a final "stream" response. Errors use {"command":"error","data":{...}}.

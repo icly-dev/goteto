@@ -75,8 +75,8 @@ client                                   goteto
   | ------------------------------------>  recorded per-round / total APM, PPS, VS
   |  {"command":"unload","data":{"id":"r1"}}
   | ------------------------------------>  drop the replay from memory
-  |  {"command":"shutdown","data":{}}  or closing stdin (EOF)
-  | ------------------------------------>  respond (shutdown only), then exit
+  |  closing stdin (EOF)
+  | ------------------------------------>  exit
 ```
 
 Three of the commands look at the same replay from different sides, and it
@@ -95,7 +95,7 @@ Requests are handled one at a time, in the order they arrive, and responses
 are written in the same order. The one exception is `stream`, which emits
 one `frame` response per frame followed by a final `stream` response.
 Loaded replays stay in memory under their assigned IDs (`r1`, `r2`, …)
-until `unload`, `shutdown`, or EOF. Full rules are in
+until `unload` or EOF. Full rules are in
 [JSONL communication](jsonl-communication.md).
 
 ## Determinism
@@ -128,7 +128,7 @@ dependencies.
 
 ```sh
 go build -o goteto ./cmd/goteto
-./goteto          # serve on stdin/stdout until shutdown or EOF
+./goteto          # serve on stdin/stdout until EOF
 ./goteto -h       # print a usage summary and exit
 ```
 
@@ -138,8 +138,7 @@ stderr and exits with status 2. A minimal piped session:
 ```sh
 printf '%s\n' \
   '{"command":"load","data":{"path":"/path/to/replay.ttrm"}}' \
-  '{"command":"simulate","data":{"id":"r1","round":0,"player":"player-name"}}' \
-  '{"command":"shutdown","data":{}}' | ./goteto
+  '{"command":"simulate","data":{"id":"r1","round":0,"player":"player-name"}}' | ./goteto
 ```
 
 See the [worked example](jsonl-communication.md#worked-example) in the

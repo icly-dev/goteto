@@ -9,8 +9,8 @@ reference for that exchange. For what goteto is and why it exists, see
 ## Transport and framing
 
 - **Process.** Launch the compiled binary with no arguments
-  (`./goteto`). It reads stdin and writes stdout until it receives
-  `shutdown`, stdin reaches EOF, or a fatal error occurs (below).
+  (`./goteto`). It reads stdin and writes stdout until stdin reaches EOF
+  or a fatal error occurs (below).
   - `./goteto -h`, `--help`, or `help` (as the sole argument) prints a
     usage summary to stdout and exits `0` without reading stdin.
   - Any other argument, or more than one argument, prints usage to stderr
@@ -58,7 +58,7 @@ Request-side rules:
 - `data` may be omitted or `null`; it is then treated as an empty object
   (all fields zero-valued), which is an error for commands that require
   fields, such as `load` without a `path`.
-- `ping`, `list`, and `shutdown` ignore `data` entirely.
+- `ping` and `list` ignore `data` entirely.
 - Unknown fields, in the envelope or inside `data`, are ignored rather
   than rejected. Clients should therefore not rely on a typo'd field name
   producing an error — verify by checking the response.
@@ -77,7 +77,6 @@ exceptions are `ping`, which answers `pong`, and `stream`, which answers
 | `summary` | `summary` |
 | `inspect` | `inspect` |
 | `stream` | `frame` × N, then `stream` |
-| `shutdown` | `shutdown` |
 | any failure | `error` |
 
 Response `data` shapes are specified per command below. Two general
@@ -103,10 +102,8 @@ points:
 - `load`'s `path` is a filesystem path read by the goteto process itself
   (relative to its working directory, or absolute). Replay data is never
   sent over stdin.
-- `unload` removes an entry; `shutdown` and EOF end the process and discard
-  all state. EOF exits `0` silently — no final response is written.
-- After a successful `shutdown` response the server exits `0` and ignores
-  any further input.
+- `unload` removes an entry; EOF ends the process and discards all state.
+  EOF exits `0` silently — no final response is written.
 - `inspect`/`stream` runners are cached per loaded file, round, and
   player, and can seek backwards and forwards. Repeated and out-of-order
   frame requests for the same player/round are fine. `simulate` always
@@ -133,7 +130,7 @@ Failures that **do** terminate the session end it without an `error`
 response: an over-limit input line, a failed write to stdout, or an stdin
 read error. The server prints `goteto: <error>` to stderr and exits `1`.
 Clients should treat stdout EOF as end-of-session in all cases and check
-the exit status if the session did not end via `shutdown` or stdin EOF.
+the exit status if the session did not end via stdin EOF.
 
 One more distinction: `simulate` reports per-player failures (unsupported
 options, a recovered internal panic) in each result's `error` field inside
@@ -152,7 +149,6 @@ response. See [`simulate`](#simulate).
 | `summary` | Recorded per-round and total APM/PPS/VS (no simulation). |
 | `inspect` | Simulated state for a range of frames, in one response. |
 | `stream` | Simulated state streamed one `frame` response per frame. |
-| `shutdown` | Answer `{"ok":true}`, then exit. |
 
 Rounds are zero-based everywhere and match `round_info[].index` in the
 `load` response. "Player" selection differs per command and is spelled out
@@ -347,19 +343,6 @@ Clients must keep reading `frame` responses until the `stream` response
 (with `"done": true`) arrives before attributing later responses to later
 requests.
 
-### `shutdown`
-
-Request data: none (ignored).
-
-```json
-{"command":"shutdown","data":{}}
-{"command":"shutdown","data":{"ok":true}}
-```
-
-After this response the server exits with status `0`, discarding all
-loaded state and ignoring any further input. Closing stdin without
-`shutdown` achieves the same exit, just without the final response.
-
 ## Frame views
 
 `inspect` frames and `stream` `frame` responses share the `frameData`
@@ -451,8 +434,6 @@ elided as `{ "...": "..." }`):
 {"command":"error","data":{"request":"bogus","message":"unknown command \"bogus\""}}
 {"command":"unload","data":{"id":"r1"}}
 {"command":"unload","data":{"id":"r1","unloaded":true}}
-{"command":"shutdown","data":{}}
-{"command":"shutdown","data":{"ok":true}}
 ```
 
 Note the `stream` request has no `to`, so it runs through the last frame

@@ -51,44 +51,35 @@ func runServer(in io.Reader, out io.Writer) error {
 			}
 			continue
 		}
-		stop, err := s.handle(req)
-		if err != nil {
+		if err := s.handle(req); err != nil {
 			if err := s.fail(req, err); err != nil {
 				return err
 			}
-		}
-		if stop {
-			return nil
 		}
 	}
 	return scanner.Err()
 }
 
-func (s *server) handle(req request) (bool, error) {
+func (s *server) handle(req request) error {
 	switch req.Command {
 	case "ping":
-		return false, s.respond("pong", map[string]any{})
+		return s.respond("pong", map[string]any{})
 	case "load":
-		return false, s.load(req)
+		return s.load(req)
 	case "list":
-		return false, s.list()
+		return s.list()
 	case "unload":
-		return false, s.unload(req)
+		return s.unload(req)
 	case "inspect":
-		return false, s.inspect(req)
+		return s.inspect(req)
 	case "stream":
-		return false, s.stream(req)
+		return s.stream(req)
 	case "simulate":
-		return false, s.simulate(req)
+		return s.simulate(req)
 	case "summary":
-		return false, s.summary(req)
-	case "shutdown":
-		if err := s.respond("shutdown", map[string]any{"ok": true}); err != nil {
-			return false, err
-		}
-		return true, nil
+		return s.summary(req)
 	default:
-		return false, fmt.Errorf("unknown command %q", req.Command)
+		return fmt.Errorf("unknown command %q", req.Command)
 	}
 }
 

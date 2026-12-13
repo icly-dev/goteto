@@ -47,12 +47,11 @@ printf '%s\n' \
   "{\"command\":\"load\",\"data\":{\"path\":\"$REPLAY\"}}" \
   '{"command":"simulate","data":{"id":"r1","round":0,"player":"player-name"}}' \
   '{"command":"summary","data":{"id":"r1","player":"player-name"}}' \
-  '{"command":"inspect","data":{"id":"r1","round":0,"player":"player-name","frame":0,"to":0}}' \
-  '{"command":"shutdown","data":{}}' | ./goteto
+  '{"command":"inspect","data":{"id":"r1","round":0,"player":"player-name","frame":0,"to":0}}' | ./goteto
 ```
 
 `load` returns an in-memory ID such as `r1`. Use that ID in later requests.
-Loaded files remain in memory until `unload`, `shutdown`, or EOF on stdin.
+Loaded files remain in memory until `unload` or EOF on stdin.
 
 ## Documentation
 
