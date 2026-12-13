@@ -131,6 +131,100 @@ func TestSnapshotRestoresWoundAndAllSpinState(t *testing.T) {
 	}
 }
 
+func TestSnapshotRestoresRuntimeQueueAndZenithState(t *testing.T) {
+	e := New(Config{
+		Seed: 1, Width: 10, Height: 20, Buffer: 20,
+		HasGarbage: true, Opponents: []int64{7},
+		CollectAttacks: true, Passthrough: true, PassthroughMode: "zero",
+	})
+	e.queue.seenI5 = true
+	e.queue.noSZO = true
+	e.lastLockX, e.lastLockY = 3, 7
+	e.tankPending = true
+	e.cancelStreak = 9
+	e.stock = 2
+	e.paused = true
+	e.duoPause = true
+	e.pauseFrames = 4
+	e.spawnDelay = 5
+	e.areIssued = 42
+	e.irsPending = 2
+	e.ihsPending = true
+	e.inSubframe = true
+	e.noMove = true
+	e.lastClearCount = 2
+	e.lastClearPiece = MinoT
+	e.lastClearSpin = "spin"
+	e.lastClearWasDupe = true
+	e.falling = newPiece(MinoT, e.board.width, e.board.height, e.kick)
+	e.falling.keys = 5
+	e.delayedLines = []pendingGarbageLine{{due: 10, size: 2, column: 3, holes: []int{3, 4}}}
+	e.areLines = []pendingGarbageLine{{size: 1, column: 5, holes: []int{5}}}
+
+	e.garbage.hesitated = []incomingGarbage{{amount: 1, size: 1, cid: 2, gameid: 7, status: garbageSpawn, active: true}}
+	e.garbage.exploding = []scheduledGarbage{{at: 100, item: incomingGarbage{amount: 3, size: 1, cid: 4, gameid: 7}}}
+	e.garbage.favor = 4
+	e.garbage.grace = 2
+	e.garbage.gracestillmessy = true
+	e.garbage.altitude = 12.5
+	e.garbage.windupUntil = 88
+	e.igeh.sent = []Attack{{Target: 7, IID: 1, AckIID: 2, Amount: 3, X: 4, Y: 5}}
+	e.zenith = zenithState{
+		rank: 12.5, climbPts: 0.75, altitude: 43, peakRank: 14, maxRank: 15,
+		rankLockedUntil: 200, promotionFatigue: 2, lastPromote: true,
+		bonusRemaining: 1.5, targetingGrace: 3, floor: 4,
+		lastCancel: 10, lastAttackTime: 11, maxMessy: true, blighted: true,
+		lastFloorChange: 12, receiveMultiplier: 1.25, staleTime: 13, stalePieces: 14,
+		quadCols: []int{1, 2}, ljCols: []int{3}, szCols: []int{4, 5},
+		szSick:            []Mino{MinoS, MinoZ},
+		allyIncapacitated: true, incapacitated: true, aloneSince: 15,
+		reviveLevel: 2, revives: 1, revivesTotal: 3, revivesMaxOfBoth: 2,
+		revivePrompts: []revivePrompt{{
+			id: "quad", rank: "F", label: "Clear a Quad", labelType: 1,
+			count: 1, target: 1, complete: false, locked: true, stunned: false,
+		}},
+		promptStartTime: 16, highestRevive: 44,
+		quadBuckets: []int{6}, spinBuckets: []string{"t"},
+		reviveOtherAt: 17, reviveSelfAt: 18, lastPieceTime: 19,
+		top3RowsSince: 20, hasTop3RowsSince: true,
+		noGarbageSince: 21, hasNoGarbageSince: true,
+		noRevive: true, bonusFromAlly: 0.5, totalBonus: 2.5,
+		lastDoublePiece: MinoO,
+	}
+	hole := e.board.pushWoundRow([]int{4})
+	if hole == nil {
+		t.Fatal("wound row has no hole tile")
+	}
+	e.wounds = append(e.wounds, woundTimer{hole: hole, amt: 7})
+
+	e2, err := Restore(e.Snapshot())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(e.Snapshot(), e2.Snapshot()) {
+		t.Fatalf("restored snapshot differs\n e1=%+v\n e2=%+v", e.Snapshot(), e2.Snapshot())
+	}
+	if !e2.igeh.collect || !e2.igeh.track {
+		t.Fatalf("ige collect=%v track=%v, want true/true", e2.igeh.collect, e2.igeh.track)
+	}
+	if e2.queue.owner != e2 {
+		t.Fatal("queue owner was not relinked")
+	}
+	if e2.garbage.board != e2.board {
+		t.Fatal("garbage board was not relinked")
+	}
+	if e2.garbage.stalePieces != &e2.zenith.stalePieces {
+		t.Fatal("garbage stale counter was not relinked")
+	}
+	for i := 0; i < 10; i++ {
+		e.Tick(nil)
+		e2.Tick(nil)
+		if !reflect.DeepEqual(e.Snapshot(), e2.Snapshot()) {
+			t.Fatalf("state diverged after tick %d", i)
+		}
+	}
+}
+
 func TestRestoreRejectsBadState(t *testing.T) {
 	s := New(testConfig()).Snapshot()
 	s.Queue.RNG.Value = 0
