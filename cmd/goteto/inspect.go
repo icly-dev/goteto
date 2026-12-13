@@ -1,101 +1,115 @@
 package main
 
 import (
-	"encoding/json"
-	"flag"
 	"fmt"
-	"os"
 
 	"github.com/icly-dev/goteto/internal/engine"
-	"github.com/icly-dev/goteto/internal/replay"
 	"github.com/icly-dev/goteto/internal/sim"
 )
 
-type inspectOutput struct {
-	File      string         `json:"file"`
-	Round     int            `json:"round"`
-	Player    string         `json:"player"`
-	LastFrame int            `json:"last_frame"`
-	Frames    []inspectFrame `json:"frames"`
-}
-
-type inspectFrame struct {
-	Frame   int                  `json:"frame"`
-	View    engine.View          `json:"view"`
-	Attacks []engine.AttackEvent `json:"attacks"`
-}
-
-func runInspect(args []string) int {
-	var (
-		file   string
-		round  int
-		player string
-		from   int
-		to     int
-	)
-	fs := flag.NewFlagSet("inspect", flag.ContinueOnError)
-	fs.StringVar(&file, "file", "", "single .ttrm or .ttr replay")
-	fs.IntVar(&round, "round", 0, "round index")
-	fs.StringVar(&player, "player", "", "player name; required when the round has multiple active players")
-	fs.IntVar(&from, "frame", 0, "first replay frame")
-	fs.IntVar(&to, "to", -1, "last replay frame (defaults to -frame)")
-	if err := fs.Parse(args); err != nil {
-		return 2
-	}
-	if file == "" {
-		fmt.Fprintln(os.Stderr, "goteto inspect: -file is required")
-		return 2
-	}
-
-	f, err := replay.Load(file)
+func (s *server) inspect(req request) error {
+	data, err := decodeData[inspectRequest](req.Data)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "goteto inspect: %v\n", err)
-		return 1
+		return fmt.Errorf("inspect data: %w", err)
 	}
-	r, err := sim.NewRunner(f, round, player)
+	lf, err := s.file(data.ID)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "goteto inspect: %v\n", err)
-		return 1
+		return fmt.Errorf("inspect: %w", err)
 	}
-	if to < 0 {
-		to = from
+	r, err := lf.runner(data.Round, data.Player)
+	if err != nil {
+		return fmt.Errorf("inspect: %w", err)
+	}
+	from := data.Frame
+	to := from
+	if data.To != nil {
+		to = *data.To
 	}
 	if from < 0 || to < from || to > r.LastFrame() {
-		fmt.Fprintf(os.Stderr, "goteto inspect: frame range %d..%d is outside 0..%d\n", from, to, r.LastFrame())
-		return 2
+		return fmt.Errorf("inspect: frame range %d..%d is outside 0..%d", from, to, r.LastFrame())
 	}
-	if err := r.Seek(from); err != nil {
-		fmt.Fprintf(os.Stderr, "goteto inspect: %v\n", err)
-		return 1
+	frames, err := collectFrames(r, from, to)
+	if err != nil {
+		return fmt.Errorf("inspect: %w", err)
 	}
-
-	out := inspectOutput{
-		File:      file,
+	return s.respond("inspect", inspectResult{
+		File:      lf.Path,
 		Round:     r.Round(),
 		Player:    r.Player(),
 		LastFrame: r.LastFrame(),
-		Frames:    make([]inspectFrame, 0, to-from+1),
+		Frames:    frames,
+	})
+}
+
+func (s *server) stream(req request) error {
+	data, err := decodeData[inspectRequest](req.Data)
+	if err != nil {
+		return fmt.Errorf("stream data: %w", err)
+	}
+	lf, err := s.file(data.ID)
+	if err != nil {
+		return fmt.Errorf("stream: %w", err)
+	}
+	r, err := lf.runner(data.Round, data.Player)
+	if err != nil {
+		return fmt.Errorf("stream: %w", err)
+	}
+	from := data.Frame
+	to := r.LastFrame()
+	if data.To != nil && *data.To >= 0 {
+		to = *data.To
+	}
+	if from < 0 || to < from || to > r.LastFrame() {
+		return fmt.Errorf("stream: frame range %d..%d is outside 0..%d", from, to, r.LastFrame())
+	}
+	if err := r.Seek(from); err != nil {
+		return fmt.Errorf("stream: %w", err)
 	}
 	for frame := from; frame <= to; frame++ {
 		if frame > from && !r.Step() {
-			break
+			return fmt.Errorf("stream: runner stopped at frame %d", frame-1)
 		}
 		attacks := r.Attacks()
 		if attacks == nil {
 			attacks = []engine.AttackEvent{}
 		}
-		out.Frames = append(out.Frames, inspectFrame{
+		if err := s.respond("frame", frameData{
+			Frame:   frame,
+			View:    r.View(),
+			Attacks: attacks,
+		}); err != nil {
+			return err
+		}
+	}
+	return s.respond("stream", streamResult{
+		File:      lf.Path,
+		Round:     r.Round(),
+		Player:    r.Player(),
+		From:      from,
+		To:        to,
+		LastFrame: r.LastFrame(),
+		Done:      true,
+	})
+}
+
+func collectFrames(r *sim.Runner, from, to int) ([]frameData, error) {
+	if err := r.Seek(from); err != nil {
+		return nil, err
+	}
+	frames := make([]frameData, 0, to-from+1)
+	for frame := from; frame <= to; frame++ {
+		if frame > from && !r.Step() {
+			return nil, fmt.Errorf("runner stopped at frame %d", frame-1)
+		}
+		attacks := r.Attacks()
+		if attacks == nil {
+			attacks = []engine.AttackEvent{}
+		}
+		frames = append(frames, frameData{
 			Frame:   frame,
 			View:    r.View(),
 			Attacks: attacks,
 		})
 	}
-
-	enc := json.NewEncoder(os.Stdout)
-	enc.SetIndent("", "  ")
-	if err := enc.Encode(out); err != nil {
-		fmt.Fprintf(os.Stderr, "goteto inspect: %v\n", err)
-		return 1
-	}
-	return 0
+	return frames, nil
 }
