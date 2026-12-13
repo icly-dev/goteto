@@ -6,11 +6,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Goteto is an offline replay conformance toolkit: recorded input only, no playing
-        games and no network access. Requests that cross that boundary (see the
-        [overview](https://github.com/icly-dev/goteto/blob/main/docs/overview.md))
-        cannot be implemented as described — please frame the need in terms of recorded
-        replays and their simulation.
+        Goteto is an offline replay conformance toolkit: recorded input only, no playing games and no network access. Requests that cross that boundary (see the [overview](https://github.com/icly-dev/goteto/blob/main/docs/overview.md)) cannot be implemented as described — please frame the need in terms of recorded replays and their simulation.
   - type: checkboxes
     id: checks
     attributes:
@@ -38,11 +34,9 @@ body:
     attributes:
       label: Problem / use case
       description: |
-        What is your tooling trying to do that it cannot today? Describe the workflow
-        and the concrete missing information, not just the desired feature.
+        What is your tooling trying to do that it cannot today? Describe the workflow and the concrete missing information, not just the desired feature.
       placeholder: |
-        My analysis tool needs X to compare Y across rounds, but the current
-        responses only provide Z, so I have to approximate it by ...
+        My analysis tool needs X to compare Y across rounds, but the current responses only provide Z, so I have to approximate it by ...
     validations:
       required: true
   - type: textarea
@@ -50,9 +44,7 @@ body:
     attributes:
       label: Proposed solution
       description: |
-        The exact command, field names, types, and semantics you propose, with a small
-        example session if it is a protocol change. State how edge cases should behave
-        (missing/invalid values, zero-based rounds, omitted filters).
+        The exact command, field names, types, and semantics you propose, with a small example session if it is a protocol change. State how edge cases should behave (missing/invalid values, zero-based rounds, omitted filters).
       placeholder: |
         {"command":"hello","data":{"version":1}}
         {"command":"load","data":{"path":"/path/to/replay.ttrm"}}
