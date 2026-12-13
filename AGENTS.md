@@ -84,19 +84,25 @@ go test ./...
 go test -race ./internal/engine ./internal/replay ./internal/sim
 ```
 
-Replay conformance (offline; corpus is local and not committed):
+`goteto` is a JSONL stdio server: one request object per stdin line, one response
+object per stdout line. It keeps loaded replays in memory until `unload` or
+`shutdown`.
 
 ```sh
-go run ./cmd/goteto replay -dir "$HOME/Downloads/Replays" -v
-go run ./cmd/goteto simulate -dir "$HOME/Downloads/Replays" -v
-# single case, with per-frame trace
-go run ./cmd/goteto simulate -file "$HOME/Downloads/Replays/replay4.ttrm" -round 12 -player icly -trace /tmp/trace.json
-# frame state and attack packets as JSON
-go run ./cmd/goteto inspect -file "$HOME/Downloads/Replays/replay4.ttrm" -round 12 -player icly -frame 74 -to 74
+go build -o /tmp/goteto ./cmd/goteto
+REPLAY="$HOME/Downloads/Replays/replay4.ttrm"
+printf '%s\n' \
+  "{\"command\":\"load\",\"data\":{\"path\":\"$REPLAY\"}}" \
+  '{"command":"simulate","data":{"id":"r1","round":12,"player":"icly"}}' \
+  '{"command":"summary","data":{"id":"r1","player":"icly"}}' \
+  '{"command":"inspect","data":{"id":"r1","round":12,"player":"icly","frame":926,"to":926}}' \
+  '{"command":"shutdown","data":{}}' | /tmp/goteto
 ```
 
-Expected for the full corpus: `early=0`, pieces/lines/garbage-sent exact. Niche files
-are run individually. Do not commit `.ttrm` files, `tetrio.js`, or reference caches.
+`stream` emits one `frame` response per frame and a final `stream` response. Run a
+corpus by loading each file and calling `simulate` with the returned id. Expected for
+the full corpus: `early=0`, pieces/lines/garbage-sent exact. Niche files are run
+individually. Do not commit `.ttrm` files, `tetrio.js`, or reference caches.
 
 ## 5. Engine determinism rules
 
