@@ -125,14 +125,26 @@ The engine is the long pole. Preserve these invariants:
 - Keep packages separated: `internal/engine` must not import replay or command-line
   code; `internal/replay` must not require the engine.
 - Match the surrounding style.
-- Comments state what a reader cannot see in the code at hand: an ordering constraint,
-  an RNG draw, a table. One short sentence, wrapped near 90 columns, only where the
-  logic is genuinely non-obvious.
+- Comments are the exception, not the default: most declarations carry none, exported
+  or not. No lint in this repo requires doc comments, so a missing comment is never a
+  defect and a paraphrase of the signature is never a reason to add one.
+- A surviving comment states one fact a reader cannot see at the declaration: an ordering
+  constraint, an RNG draw, a table, a sentinel or fallback, a coordinate or frame origin,
+  a client-to-local translation, or an API contract (units, inclusivity, the meaning of an
+  unnamed bool or error, a synchronous callback). One short sentence, wrapped near 90
+  columns. The declaration directly below is usually subject enough; restating its name
+  or merely paraphrasing it earns nothing.
+- Body summaries survive only as one-line navigational headers on unexported functions
+  in large files, and only where the signature hides return meaning (tuple order, a
+  sentinel, a fallback). If the body is short enough to read from the declaration, delete
+  the summary. Package comments state only format or layout facts not visible in the
+  package; one that paraphrases the package name is deleted.
 - A comment never narrates the change that produced it ("this was wrong because…",
-  "the fix is…"), restates the function name, or carries the `tetrio.js` citation. The
-  proof belongs in the commit body.
-- No TODO/FIXME notes, commented-out code, banner comments, or hedge words. If a line
-  needs a paragraph, simplify the code or move the paragraph into a doc.
+  "the fix is…"), documents an absent field or alternative, or carries the `tetrio.js`
+  citation. The proof belongs in the commit body.
+- No TODO/FIXME notes, commented-out code, banner comments, or hedge words ("intentionally",
+  "simply", "just", "clearly"). Compiler directives (`//go:embed`) are code, not comments.
+  If a line needs a paragraph, simplify the code or move the paragraph into a doc.
 - Commits are small, single-purpose, and revertable. `main` stays green:
   `go build ./... && go test ./...`.
 - Commit subject names the scope (`engine:`, `replay:`, `sim:`, `cmd:`). The body says
@@ -145,6 +157,8 @@ The engine is the long pole. Preserve these invariants:
 
 - [ ] I can name the replay fixture or client identifier that proves every behaviour I
       changed.
+- [ ] Every comment added or kept states a fact invisible at its declaration (§6); the
+      rest were deleted, not paraphrased.
 - [ ] Offline build, vet, and tests pass; race tests pass for engine/replay/sim changes.
 - [ ] A new or updated test pins the behaviour, and I saw it fail without the fix.
 - [ ] No replay data, `tetrio.js`, or caches are staged.
