@@ -6,6 +6,18 @@ import (
 	"testing"
 )
 
+func TestHardDropWithoutFallingPieceIsIgnored(t *testing.T) {
+	e := New(Config{Seed: 1, Width: 10, Height: 20, Buffer: 20})
+	e.falling = nil
+	e.Tick([]Input{{Type: "keydown", Key: "hardDrop"}})
+	if got := e.Stats().Inputs; got != 0 {
+		t.Fatalf("inputs = %d, want 0", got)
+	}
+	if got := e.Stats().Pieces; got != 0 {
+		t.Fatalf("pieces = %d, want 0", got)
+	}
+}
+
 func TestZeroLockOptionsAreHonoured(t *testing.T) {
 	e := New(Config{Buffer: 20, Seed: 1, LockResets: 0, LockTime: 0})
 	if e.cfg.LockResets != 0 || e.cfg.LockTime != 0 {

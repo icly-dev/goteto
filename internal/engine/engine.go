@@ -800,7 +800,7 @@ func (e *Engine) keydown(key string, subframe float64, hoisted bool) {
 			e.stats.Inputs++
 		}
 	case "hardDrop":
-		if !e.paused && e.cfg.AllowHardDrop && e.falling.safeLock == 0 {
+		if !e.paused && e.cfg.AllowHardDrop && e.falling != nil && e.falling.safeLock == 0 {
 			e.stats.Inputs++
 		}
 	case "hold":
