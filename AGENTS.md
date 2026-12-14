@@ -167,5 +167,10 @@ The engine is the long pole. Preserve these invariants:
 - [ ] A new or updated test pins the behaviour, and I saw it fail without the fix.
 - [ ] No replay data, `tetrio.js`, or caches are staged.
 - [ ] The offline-only boundary holds (section 3).
+- [ ] A moderate-to-large protocol change (a command added, renamed, or removed; the
+      envelope, a request field, or a response shape changed) was delegated to a UX
+      subagent with fresh context, which drove the affected commands end-to-end from
+      `docs/jsonl-communication.md` and reported every ambiguity, naming problem, and
+      error message it hit.
 - [ ] Docs and commit message state the evidence and the why.
 - [ ] Committed automatically as one single-purpose commit (§6); pushed only if asked.
