@@ -38,6 +38,7 @@ commands:
   {"command":"describe","data":{"id":"r1"}}
   {"command":"inspect","data":{"id":"r1","round":0,"player":"name","frame":0,"to":10}}
   {"command":"stream","data":{"id":"r1","round":0,"player":"name","frame":0,"to":10}}
+  {"command":"timeline","data":{"id":"r1","round":0,"player":"name"}}
   {"command":"simulate","data":{"id":"r1","round":0,"player":"name"}}
   {"command":"summary","data":{"id":"r1","player":"name"}}
   {"command":"unload","data":{"id":"r1"}}
@@ -54,7 +55,8 @@ commands:
 
 hello negotiates protocol version 1 and must be the first command; any other
 command before it returns an error. inspect returns one frames array; stream
-emits one "frame" response per frame and a final "stream" response. Errors
-use {"command":"error","data":{...}}.
+emits one "frame" response per frame and a final "stream" response; timeline
+returns compact stat changes and attacks without board views. Errors use
+{"command":"error","data":{...}}.
 `)
 }

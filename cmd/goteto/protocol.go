@@ -130,6 +130,27 @@ type streamResult struct {
 	Done      bool   `json:"done"`
 }
 
+type timelineRequest struct {
+	ID     string `json:"id"`
+	Round  int    `json:"round"`
+	Player string `json:"player"`
+}
+
+type timelineEntry struct {
+	Frame   int                  `json:"frame"`
+	Stats   map[string]any       `json:"stats,omitempty"`
+	Attacks []engine.AttackEvent `json:"attacks,omitempty"`
+}
+
+type timelineResult struct {
+	ID        string          `json:"id"`
+	File      string          `json:"file"`
+	Round     int             `json:"round"`
+	Player    string          `json:"player"`
+	LastFrame int             `json:"last_frame"`
+	Entries   []timelineEntry `json:"entries"`
+}
+
 type summaryRequest struct {
 	ID     string `json:"id"`
 	Player string `json:"player"`

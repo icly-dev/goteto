@@ -22,7 +22,8 @@ not play games itself, and replay files are not included in this repository.
   reason, and final stats.
 - Returns per-round and total recorded APM, PPS, and VS summaries.
 - Exposes inspectable frame views containing the board, falling piece cells,
-  queue, hold state, incoming garbage, stats, attacks, and death state.
+  queue, hold state, incoming garbage, stats, attacks, and death state, plus a
+  compact timeline of stats changes and attack events without board views.
 - Composes new `.ttrm` replays from whole recorded rounds of loaded files
   (clone, merge, remove, replace, reorder, player swaps, leaderboard
   recalculation and edits) and dumps them back as one JSON response.

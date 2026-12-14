@@ -35,6 +35,8 @@ Given a replay file on the local filesystem, goteto can:
 - Report recorded per-round and total APM, PPS, and VS.
 - Expose the simulated state at any frame: board, falling piece, queue,
   hold, incoming garbage, stats, attacks, and death state.
+- Return a compact per-player timeline of changed stats and attack events
+  without serializing the board on every frame.
 - Compose a new multilog replay from whole recorded rounds of loaded
   `.ttrm` files (merge, remove, replace, reorder rounds; swap players
   within a round; inspect and edit the recalculated leaderboard) and
@@ -77,6 +79,7 @@ client                                   goteto
   |  {"command":"simulate","data":{"id":"r1",…}}
   | ------------------------------------>  re-simulate and compare with recorded stats
   |  {"command":"inspect"|"stream", …}     frame-by-frame simulated state
+  |  {"command":"timeline","data":{"id":"r1",…}} compact stat-change/attack timeline
   |  {"command":"summary","data":{"id":"r1"}}
   | ------------------------------------>  recorded per-round / total APM, PPS, VS
   |  {"command":"unload","data":{"id":"r1"}}
@@ -85,7 +88,7 @@ client                                   goteto
   | ------------------------------------>  exit
 ```
 
-Three of the commands look at the same replay from different sides, and it
+The commands below look at the same replay from different sides, and it
 is worth keeping them apart:
 
 - `summary` reports the **recorded** stats straight from the replay file.
@@ -96,6 +99,9 @@ is worth keeping them apart:
   recorded ones.
 - `inspect` and `stream` return the **simulated** state at individual
   frames, for tooling that renders, steps through, or diffs a game.
+- `timeline` returns a **simulated** compact projection of one player's
+  full round: only frames where cumulative stats changed or attacks were
+  generated, without board/queue views.
 
 The first command must be `hello` negotiating protocol version `1`; any
 other command sent before a successful `hello` returns an `error` and is
@@ -121,7 +127,7 @@ response.
 | --- | --- |
 | `cmd/goteto` | The stdio server: JSONL framing, command handlers, and response shapes. |
 | `internal/replay` | Parsing and structural validation of JSON `.ttrm`/`.ttr` files. |
-| `internal/sim` | Converts recorded events and options into engine inputs and configuration; runs whole games (`simulate`) and seekable per-frame runners (`inspect`/`stream`). |
+| `internal/sim` | Converts recorded events and options into engine inputs and configuration; runs whole games (`simulate`) and seekable per-frame runners (`inspect`/`stream`/`timeline`). |
 | `internal/engine` | The deterministic simulation engine: board, queue, garbage, attacks, scoring, snapshots, and frame views. |
 | `docs/` | This documentation. |
 

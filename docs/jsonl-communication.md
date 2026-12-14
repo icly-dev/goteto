@@ -90,6 +90,7 @@ exceptions are `ping`, which answers `pong`, and `stream`, which answers
 | `dump_replay` | `dump_replay` |
 | `inspect` | `inspect` |
 | `stream` | `frame` × N, then `stream` |
+| `timeline` | `timeline` |
 | any failure | `error` |
 
 Response `data` shapes are specified per command below. Two general
@@ -101,9 +102,10 @@ points:
   `stat_diffs` in a `simulate` result, and `falling` in a frame view with
   no falling piece.
 - Array fields are generally `[]` rather than `null` when empty
-  (`files`, `results`, `frames`, `attacks`), with two exceptions in frame
-  views: `queue` and `incoming` are `null` when empty. Clients decoding
-  into typed slices should accept both.
+  (`files`, `results`, `frames`, `attacks`, `entries`), with exceptions:
+  `queue` and `incoming` are `null` when empty in frame views, and `stats`
+  and `attacks` are omitted when empty in `timeline` entries. Clients
+  decoding into typed slices should accept both.
 
 ## Protocol version
 
@@ -114,7 +116,7 @@ field.
 
 ```json
 {"command":"hello","data":{"version":1}}
-{"command":"hello","data":{"version":1,"commands":["hello","ping","load","list","describe","unload","inspect","stream","simulate","summary","create_replay","merge_round","remove_round","replace_round","move_round","swap_players","show_leaderboard","edit_leaderboard","dump_replay"],"build":"<rev>"}}
+{"command":"hello","data":{"version":1,"commands":["hello","ping","load","list","describe","unload","inspect","stream","timeline","simulate","summary","create_replay","merge_round","remove_round","replace_round","move_round","swap_players","show_leaderboard","edit_leaderboard","dump_replay"],"build":"<rev>"}}
 ```
 
 - A session starts unnegotiated. Until a `hello` succeeds, every other
@@ -151,8 +153,8 @@ field.
   sent over stdin.
 - A **composed replay** created by `create_replay` is registered under the
   caller-chosen `id` exactly like a loaded file, so `list`, `simulate`,
-  `summary`, `inspect`, `stream`, `dump_replay`, and `unload` all accept
-  it. Created IDs must be unique in the session; a later `load` skips any
+  `summary`, `inspect`, `stream`, `timeline`, `dump_replay`, and `unload`
+  all accept it. Created IDs must be unique in the session; a later `load` skips any
   `r<N>` ID already taken by a created replay. Only created replays are
   mutable: `merge_round`, `remove_round`, `replace_round`, `move_round`,
   `swap_players`, and `edit_leaderboard` refuse a plainly loaded file.
@@ -162,7 +164,7 @@ field.
   cannot contribute rounds.
 - `unload` removes an entry; EOF ends the process and discards all state.
   EOF exits `0` silently — no final response is written.
-- `inspect`/`stream` runners are cached per loaded file, round, and
+- `inspect`/`stream`/`timeline` runners are cached per loaded file, round, and
   player, and can seek backwards and forwards. Repeated and out-of-order
   frame requests for the same player/round are fine. `simulate` always
   runs fresh and does not disturb runner positions.
@@ -218,12 +220,13 @@ response. See [`simulate`](#simulate).
 | `summary` | Recorded per-round and total APM/PPS/VS (no simulation). |
 | `inspect` | Simulated state for a range of frames, in one response. |
 | `stream` | Simulated state streamed one `frame` response per frame. |
+| `timeline` | Compact simulated stat-change and attack timeline for one player's round. |
 
 Rounds are zero-based everywhere and match `round_info[].index` in the
 `load` response. "Player" selection differs per command and is spelled out
 in each section: `simulate` and `summary` accept filters (and, for
-`summary` only, a player ID), while `inspect`/`stream` select exactly one
-player by username.
+`summary` only, a player ID), while `inspect`/`stream`/`timeline` select
+exactly one player by username.
 
 ### `hello`
 
@@ -243,7 +246,7 @@ version, possibly empty.
 
 ```json
 {"command":"hello","data":{"version":1}}
-{"command":"hello","data":{"version":1,"commands":["hello","ping","load","list","describe","unload","inspect","stream","simulate","summary","create_replay","merge_round","remove_round","replace_round","move_round","swap_players","show_leaderboard","edit_leaderboard","dump_replay"],"build":"<rev>"}}
+{"command":"hello","data":{"version":1,"commands":["hello","ping","load","list","describe","unload","inspect","stream","timeline","simulate","summary","create_replay","merge_round","remove_round","replace_round","move_round","swap_players","show_leaderboard","edit_leaderboard","dump_replay"],"build":"<rev>"}}
 ```
 
 ### `ping`
@@ -584,6 +587,50 @@ Clients must keep reading `frame` responses until the `stream` response
 (with `"done": true`) arrives before attributing later responses to later
 requests.
 
+### `timeline`
+
+Returns a compact simulation timeline for one player in one round over
+every frame from `0` through `last_frame`. It is the analysis-oriented
+projection of `inspect`: only frames where the cumulative stats changed or
+attacks were generated produce an entry, and entries never include board,
+falling-piece, queue, hold, incoming, or death views.
+
+Request data:
+
+| Field | Type | Required/default | Meaning |
+| --- | --- | --- | --- |
+| `id` | string | required | Loaded replay ID. |
+| `round` | int | default `0` | Zero-based round. Out of range is an error. |
+| `player` | string | see below | Username (not player ID). May be omitted/`""` **only** if the round has exactly one active player; otherwise an error. An inactive or absent username is an error. |
+
+Response `data`:
+`{"id": string, "file": string, "round": int, "player": string, "last_frame": int, "entries": timelineEntry[]}`,
+with `id`/`round`/`player`/`last_frame` as in `inspect` (without a
+requested frame range); `file` is the loaded path (`""` for a composed
+buffer), matching `inspect`/`stream`. `entries` is always an array (never
+`null`) in ascending frame order. Frame 0 is diffed against zero-valued
+stats, so engine-initialized fields such as `level` and
+`level_lines_needed` normally appear on frame 0 even with no input. Each
+entry is:
+
+| Field | Meaning |
+| --- | --- |
+| `frame` | Replay frame number. |
+| `stats` | Omitted when no stat field changed on this frame. Otherwise an object containing **only** the stat fields that changed, each with its new absolute cumulative value. Top-level field names match `view.stats` (`combo`, `b2b`, `pieces`, `lines`, `garbage_sent`, `garbage_attack`, `garbage_receive`, `garbage_cleared`, `inputs`, `holds`, `score`, `level`, `level_lines`, `level_lines_needed`, `top_combo`, `combo_power`, `top_btb`, `btb_power`, `tspins`, `kills`, `clears`, `finesse`). When any nested field of `clears` or `finesse` changes, the whole nested object is included with its new cumulative values. Initialize the baseline with zero-valued scalar fields and zero-valued full `clears`/`finesse` objects, then apply entries in frame order: omitted fields stay at their previous value, and the result reconstructs `view.stats` at any frame. |
+| `attacks` | Omitted when the frame generated no attacks. Otherwise the same `attackEvent[]` shape as a `frameData` entry, including attack events whose packets were entirely canceled or unsent; filter on packet `sent` for delivered garbage. |
+
+Attack events and stat changes from the same frame share one entry.
+Collecting entries requires simulating every frame of the round, but the
+response carries no per-frame board state.
+
+Example against the worked-example replay (`/replays/test.ttr`, where
+frame 0 presses `moveLeft` and no attacks occur):
+
+```json
+{"command":"timeline","data":{"id":"r1","round":0,"player":"alice"}}
+{"command":"timeline","data":{"id":"r1","file":"/replays/test.ttr","round":0,"player":"alice","last_frame":5,"entries":[{"frame":0,"stats":{"inputs":1,"level":1,"level_lines_needed":1}}]}}
+```
+
 ## Frame views
 
 `inspect` frames and `stream` `frame` responses share the `frameData`
@@ -661,7 +708,7 @@ elided as `{ "...": "..." }`):
 
 ```json
 {"command":"hello","data":{"version":1}}
-{"command":"hello","data":{"version":1,"commands":["hello","ping","load","list","describe","unload","inspect","stream","simulate","summary","create_replay","merge_round","remove_round","replace_round","move_round","swap_players","show_leaderboard","edit_leaderboard","dump_replay"],"build":"<rev>"}}
+{"command":"hello","data":{"version":1,"commands":["hello","ping","load","list","describe","unload","inspect","stream","timeline","simulate","summary","create_replay","merge_round","remove_round","replace_round","move_round","swap_players","show_leaderboard","edit_leaderboard","dump_replay"],"build":"<rev>"}}
 {"command":"ping","data":{}}
 {"command":"pong","data":{}}
 {"command":"load","data":{"path":"/replays/test.ttr"}}

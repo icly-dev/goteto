@@ -85,6 +85,8 @@ func (s *server) handle(req request) error {
 		return s.inspect(req)
 	case "stream":
 		return s.stream(req)
+	case "timeline":
+		return s.timeline(req)
 	case "simulate":
 		return s.simulate(req)
 	case "summary":
@@ -139,7 +141,7 @@ func (s *server) hello(req request) error {
 }
 
 var commandNames = []string{
-	"hello", "ping", "load", "list", "describe", "unload", "inspect", "stream", "simulate", "summary",
+	"hello", "ping", "load", "list", "describe", "unload", "inspect", "stream", "timeline", "simulate", "summary",
 	"create_replay", "merge_round", "remove_round", "replace_round", "move_round", "swap_players",
 	"show_leaderboard", "edit_leaderboard", "dump_replay",
 }
